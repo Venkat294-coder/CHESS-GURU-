@@ -1,0 +1,44 @@
+:root { --ivory: #fff5dd; --gold: #e6bb63; --gold-edge: #f7dc9e; }
+body { isolation: isolate; overflow-x: clip; background: radial-gradient(ellipse at 50% 23%, #e6bb6328, transparent 42%), radial-gradient(ellipse at 5% 70%, #29526b66, transparent 48%), radial-gradient(ellipse at 100% 10%, #71603a33, transparent 45%), #0c1423; }
+body::before { content: ''; position: fixed; z-index: -1; pointer-events: none; inset: 45% -50% -65%; background: repeating-conic-gradient(#e7c7820b 0% 25%, transparent 0% 50%) 50% / 110px 110px; transform: perspective(700px) rotateX(55deg) rotateZ(-15deg); mask-image: linear-gradient(transparent, #000 45%, transparent); }
+body::after { content: ''; position: fixed; z-index: -1; pointer-events: none; inset: 0; background: radial-gradient(circle at 14% 24%, #f8dc9d70 0 1px, transparent 2px), radial-gradient(circle at 83% 18%, #fff4d870 0 1px, transparent 2px), radial-gradient(circle at 88% 72%, #e8bc5b65 0 1px, transparent 2px), linear-gradient(115deg, transparent 35%, #fff2cd03 35.1%, transparent 55%); }
+.welcome .logo-link { position: relative; }
+.welcome .logo-link::before { content: ''; position: absolute; z-index: -1; inset: -9%; border: 1px solid #e6bb6324; border-radius: 50%; background: radial-gradient(circle, #e6bb631a, transparent 68%); box-shadow: 0 0 0 24px #f7dc9e04, 0 0 100px #e6bb6314; }
+.welcome h1 { color: var(--ivory); text-shadow: 0 3px 30px #edcb7c25; }
+.play-button, #modes-screen .mode-card, #custom-screen .btn, #start-match-btn { border: 1px solid var(--gold-edge); border-bottom: 4px solid #ac7b30; background: linear-gradient(125deg, #fff4d8, #edcf8e 48%, #dbae53); color: #292112; box-shadow: inset 0 1px 0 #fff9, 0 8px 24px #0004, 0 0 28px #e6bb6310; font-weight: 750; text-shadow: 0 1px #ffffff50; }
+.play-button:hover, #modes-screen .mode-card:hover, #custom-screen .btn:hover:not(:disabled), #start-match-btn:hover { background: linear-gradient(125deg, #fffaf0, #ffe4a9 55%, #e7bd65); box-shadow: inset 0 1px 0 #fff, 0 10px 30px #e6bb6324; transform: translateY(-2px); }
+.play-button:active, #modes-screen .mode-card:active, #custom-screen .btn:active, #start-match-btn:active { transform: translateY(1px); }
+#modes-screen, #custom-screen { max-width: 520px; padding: clamp(22px, 5vw, 40px); border: 1px solid #f1d99b26; border-radius: 28px; background: linear-gradient(145deg, #213044c9, #101b2eee); box-shadow: inset 0 1px 0 #fff1, 0 24px 80px #0005; backdrop-filter: blur(18px); }
+body:has(#modes-screen.active), body:has(#custom-screen.active) { min-height: 100svh; padding: 24px 16px; align-items: center; }
+.brand-mark { object-fit: contain; filter: drop-shadow(0 6px 14px #e6bb6328); margin-bottom: 14px; }
+.brand-eyebrow { color: var(--gold); letter-spacing: .24em; font-size: 10px; font-weight: 700; margin-bottom: 12px; }
+#modes-screen h2, #custom-screen h2 { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(26px, 6vw, 36px); font-weight: 400; color: var(--ivory); margin-bottom: 24px; }
+#modes-screen .mode-buttons { gap: 12px; }
+#modes-screen .mode-card { display: flex; align-items: center; gap: 14px; max-width: none; min-height: 88px; padding: 16px 18px; margin: 0; border-radius: 14px; text-align: left; }
+.mode-icon { display: grid; place-items: center; flex: 0 0 42px; height: 44px; border: 1px solid #9f712f30; border-radius: 10px; background: #fff8df66; font-size: 30px; font-family: 'Segoe UI Symbol', serif; }
+.mode-card strong { display: block; font-size: clamp(14px, 4vw, 17px); }
+.mode-card small { display: block; margin-top: 5px; font-size: 11px; font-weight: 500; color: #65502a; }
+.mode-arrow { margin-left: auto; font-size: 23px; }
+#modes-screen .hub-link { align-self: center; margin: 24px 0 0; background: transparent; border-color: #edcf8e30; color: #e5d4b0; font-size: 12px; }
+#custom-screen .custom-actions { gap: 10px; }
+#custom-screen .btn { max-width: none; border-radius: 12px; min-height: 48px; }
+#custom-screen .join-section { max-width: none; margin-top: 0; gap: 10px; }
+#custom-screen .join-section .btn { flex: 0 0 auto; margin: 0; padding-inline: 16px; font-size: 14px; }
+#room-code-input { min-width: 0; border: 1px solid #e6bb6350; border-radius: 12px; background: #0d1829; color: var(--ivory); padding: 12px; letter-spacing: .06em; }
+#room-code-input::placeholder { letter-spacing: 0; color: #a6adbb; font-size: 13px; }
+#room-code-input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#custom-screen .room-lobby-panel { background: #0c1627a8; border-color: #e6bb6333; border-radius: 18px; }
+#custom-screen .room-code-card { background: linear-gradient(125deg, #ead09a15, #ead09a05); border: 1px solid #e6bb631c; }
+#custom-screen .room-code-card strong { color: #ffe3a5; font-size: clamp(20px, 5vw, 26px); }
+#custom-screen .copy-code-btn { min-height: 38px; font-size: 11px; padding: 8px; }
+#custom-screen .player-slot { background: #ffffff03; border-color: #e6bb6330; }
+#custom-screen .player-slot.filled { border-color: #e6bb6380; }
+#custom-screen .player-piece { color: var(--ivory); background: linear-gradient(135deg, #e6bb6330, #e6bb6308); border: 1px solid #e6bb6328; }
+#custom-screen .status-text { color: #e8d5ac; line-height: 1.5; }
+#custom-screen > .back-btn { color: #d9c7a4; border: 0; border-radius: 8px; padding: 10px 20px; cursor: pointer; }
+#start-match-btn, #start-room-match-btn { position: relative; overflow: hidden; }
+#start-match-btn::before, #start-room-match-btn::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: url('assets/chess-logo.png') no-repeat right -8px center / 62px; opacity: .16; }
+#start-match-btn { min-height: 52px; border-radius: 12px; }
+#modes-screen button:focus-visible, #custom-screen button:focus-visible, #start-match-btn:focus-visible { outline: 3px solid var(--ivory); outline-offset: 4px; }
+@media (max-width: 380px) { #modes-screen, #custom-screen { padding: 22px 16px; } #modes-screen .mode-card { gap: 10px; padding: 14px 12px; } #custom-screen .room-lobby-panel { padding: 10px; } }
+@media (prefers-reduced-motion: reduce) { .play-button, #modes-screen .mode-card, #custom-screen .btn, #start-match-btn { transition: none; transform: none; } }

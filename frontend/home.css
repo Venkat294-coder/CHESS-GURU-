@@ -1,0 +1,112 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #f5efdf;
+  background: #0c1423;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 35%, #22344a 0, #111e30 35%, #0c1423 70%);
+}
+
+.welcome {
+  width: min(100%, 720px);
+  padding: clamp(1.5rem, 5vh, 3rem) 1.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.logo-link {
+  display: block;
+  width: clamp(210px, 43vh, 390px);
+  max-width: 80vw;
+  border-radius: 24px;
+  transition: transform 220ms ease, filter 220ms ease;
+  filter: drop-shadow(0 18px 28px #0006);
+}
+
+.chess-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.logo-link:hover {
+  transform: translateY(-6px) scale(1.025);
+  filter: drop-shadow(0 20px 34px #d3af4c30);
+}
+
+h1 {
+  margin: 1rem 0 .65rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(3.25rem, 8vw, 5rem);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: .12em;
+  text-indent: .12em;
+}
+
+.intro {
+  margin: 0;
+  color: #abb8c9;
+  font-size: clamp(.88rem, 2.8vw, 1rem);
+  line-height: 1.6;
+}
+
+.play-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.25rem;
+  min-height: 56px;
+  margin-top: 2rem;
+  padding: .9rem 1.75rem;
+  border: 1px solid #f1d99b;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f1d99b, #d2ad5d);
+  box-shadow: 0 8px 30px #0004;
+  color: #192333;
+  text-decoration: none;
+  font-size: 1rem;
+  font-weight: 750;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.play-button span { font-size: 1.3rem; }
+
+.play-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 32px #d2ad5d26;
+}
+
+a:focus-visible {
+  outline: 3px solid #f1d99b;
+  outline-offset: 8px;
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .welcome { padding-block: 1rem; }
+  .logo-link { width: 160px; }
+  h1 { font-size: 2.6rem; margin-top: .5rem; }
+  .play-button { margin-top: 1rem; min-height: 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-link, .play-button { transition: none; }
+  .logo-link:hover, .play-button:hover { transform: none; }
+}
+
+@media(max-width:600px){.welcome{padding:max(20px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));}.logo-link{width:min(64vw,280px,38svh);}.play-button{min-height:52px;}}
+
+@media(max-width:900px){body{overflow-x:visible;}}

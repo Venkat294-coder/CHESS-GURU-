@@ -1,0 +1,32 @@
+.chess-guru { margin-top:24px; border-top:1px solid #e6bb6335; padding-top:24px; text-align:left; }
+.review-selected { display:none; }
+.guru-heading { display:flex; gap:14px; align-items:center; margin-bottom:20px; }
+.guru-avatar { width:60px; height:60px; flex:0 0 60px; display:grid; place-items:center; color:#f5d27f; background:linear-gradient(145deg,#e6bb632f,#e6bb630c); border:1px solid #e6bb6340; border-radius:20px; box-shadow:inset 0 1px #fff1; }
+.guru-avatar svg { width:38px; height:38px; }
+.guru-heading #guru-title { color:#f4ce77; font:600 clamp(24px,3vw,30px) Georgia,serif; margin:0 0 5px; }
+.guru-heading p { margin:0; color:#aeb9cb; font-size:12px; }
+.guru-heading .guru-eyebrow { color:#d9b66d; font-size:9px; letter-spacing:.18em; margin-bottom:6px; }
+.guru-insight { --guru-accent:#e6bb63; border:1px solid color-mix(in srgb,var(--guru-accent) 30%,transparent); background:color-mix(in srgb,var(--guru-accent) 10%,#0b1527); border-radius:18px; padding:20px; }
+.guru-move-line { display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--guru-accent); font-size:20px; }
+#guru-accuracy { font-size:17px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+#guru-explanation { color:#eef2f7; font-size:15px; line-height:1.75; margin:16px 0; }
+.chess-guru .guru-caption { font-size:11px; color:#adb8c9; line-height:1.6; margin:12px 0 0; }
+.guru-evaluations { display:grid; grid-template-columns:1fr 1fr; gap:18px; border-top:1px solid #ffffff16; padding-top:16px; margin-top:16px; }
+.guru-evaluations span { display:block; color:#aeb9cb; font-size:12px; margin-bottom:8px; }
+.guru-evaluations strong { font-size:25px; color:#f4dfac; font-variant-numeric:tabular-nums; }
+.guru-recommendation { background:#0c302d88; border:1px solid #38cc9930; border-radius:16px; padding:18px; margin-top:16px; }
+.guru-recommendation h3 { color:#50d5a2; margin:0 0 10px; font-size:16px; }
+.guru-recommendation p { color:#d1e4de; font-size:13px; line-height:1.65; margin:0 0 14px; }
+.chess-guru button { cursor:pointer; font:inherit; font-size:13px; min-height:44px; border-radius:11px; padding:10px 14px; }
+.guru-secondary { width:100%; color:#53d5ad; background:#ffffff03; border:1px solid #4adeaa88; }
+.guru-primary { width:100%; color:#221b0c; font-weight:700 !important; background:linear-gradient(120deg,#fff0c6,#e6bd68); border:1px solid #ffdfa0; margin-top:16px; box-shadow:inset 0 1px #fff9,0 6px 24px #e6bb6315; }
+.guru-replay,.guru-practice { border:1px solid #e6bb6338; background:#0c1628; border-radius:14px; padding:15px; margin-top:14px; color:#e9d5aa; font-size:13px; line-height:1.6; }
+.guru-replay-controls { display:flex; flex-wrap:wrap; gap:8px; }
+.guru-replay-controls button { border:1px solid #e6bb6355; color:#f5d694; background:#e6bb6310; flex:1 1 auto; }
+.chess-guru button:disabled { opacity:.4; cursor:default; }
+.chess-guru button:focus-visible { outline:2px solid #ffe3a2; outline-offset:3px; }
+.guru-practice .guru-secondary { margin-top:8px; }
+#guru-promotion { background:#15233a; border:1px solid #e6bb6350; color:#ffe4a6; padding:8px; border-radius:8px; }
+.chess-guru [hidden] { display:none !important; }
+@media(min-width:901px) { .review-details { max-height:calc(100dvh - 160px); overflow-y:auto; scrollbar-width:thin; scrollbar-color:#495269 transparent; padding-right:5px; } }
+@media(max-width:420px) { .guru-insight { padding:16px; } .guru-heading { gap:10px; } .guru-move-line { font-size:17px; } #guru-explanation { font-size:14px; } }

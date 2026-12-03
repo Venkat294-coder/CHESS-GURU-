@@ -1,0 +1,81 @@
+.mobile-game-header,.mobile-clock-rail,.mobile-review-tabs { display:none; }
+@media(max-width:900px) {
+    body { overflow-x:visible; }
+    .guru-caption,#guru-pv-line,#guru-explanation,.status-text { overflow-wrap:anywhere; }
+    body { padding:0; align-items:flex-start; }
+    body:has(#modes-screen.active),body:has(#custom-screen.active) { padding: max(16px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom)); }
+    #modes-screen,#custom-screen { width:min(100%,520px); padding:24px 18px; border-radius:22px; }
+    #modes-screen .brand-mark,#custom-screen .brand-mark { width:64px; height:64px; margin-bottom:8px; }
+    #modes-screen .mode-card { min-height:78px; }
+    .studio-open,.back-btn,.hub-link { min-height:44px; }
+    #room-code-input { font-size:16px; min-height:48px; width:100%; }
+    #custom-screen .join-section { display:grid; grid-template-columns:minmax(0,1fr) auto; width:100%; }
+    .wide-screen { width:100%; min-height:100svh; height:auto; max-height:none; padding:0; }
+    .mobile-game-header { display:flex; align-items:center; gap:10px; width:100%; padding:8px 12px; padding-top:max(8px,env(safe-area-inset-top)); background:#111c2d; border-bottom:1px solid #e6bb6325; color:#faf0d9; text-align:left; }
+    .mobile-game-header > span { font-weight:700; font-size:18px; flex:1; }
+    .mobile-game-header small { display:block; font-size:10px; font-weight:400; color:#aab7c8; margin-top:2px; }
+    .mobile-gold { color:#edc77b; }
+    .game-container-flex { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; padding:8px 10px max(16px,env(safe-area-inset-bottom)); height:auto; width:100%; }
+    .mobile-clock-rail { display:flex; width:min(100%,650px); justify-self:center; }
+    #mobile-top-clock { order:0; } .game-container-flex > .board-wrapper { order:1; } #mobile-bottom-clock { order:2; }
+    .game-container-flex > .board-wrapper { width:min(100%,650px); height:auto; aspect-ratio:1; max-height:none; padding:0; border:0; border-radius:3px; overflow:visible; }
+    .game-container-flex #board { height:auto; }
+    .mobile-clock-rail .clock-box { width:100%; margin:0; padding:7px 12px; min-height:44px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; border:1px solid #e6bb6324; background:#142137; }
+    .mobile-clock-rail .clock-time { font-size:21px; font-weight:700; line-height:1.15; font-variant-numeric:tabular-nums; }
+    .mobile-clock-rail .active-clock { border-color:#e6bb63; box-shadow:inset 3px 0 #e6bb63; background:#e6bb6318; }
+    .game-control-panel { order:3; display:grid; grid-template-columns:1fr 1fr; gap:8px; max-width:650px; justify-self:center; padding:10px; }
+    .game-control-panel h2,.game-control-panel #game-status { grid-column:1/-1; margin:0; font-size:13px; }
+    .game-control-panel > .studio-open { display:none; }
+    .game-control-panel .btn { min-height:46px; margin:0; width:100%; font-size:14px; }
+    #timers-section { display:none; }
+    #start-match-btn { grid-column:1/-1; }
+    #board { touch-action:manipulation; }
+    .endgame-overlay { padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom)); overflow-y:auto; }
+    .endgame-dialog { max-height:calc(100dvh - 20px); overflow-y:auto; padding:16px; border-radius:22px; }
+    .result-back,.close-result { width:44px; height:44px; }
+    .result-trophy { width:30px; height:30px; margin-bottom:8px; }
+    .endgame-dialog .endgame-title { font-size:26px; padding:0 32px; }
+    .accuracy-card { padding:12px 6px; border-radius:16px; }
+    .accuracy-king { font-size:25px; } .accuracy-card h3 { font-size:15px; margin:4px 0 8px; }
+    .accuracy-ring { max-width:145px; }
+    .result-classifications { padding:8px 12px; margin:12px 0; }
+    .result-stat { padding:6px 0; font-size:14px; }
+    .endgame-dialog .review-open-btn { position:sticky; bottom:0; min-height:48px; box-shadow:0 -8px 18px #0c1224bb; }
+    .review-screen { padding:max(10px,env(safe-area-inset-top)) 10px calc(110px + env(safe-area-inset-bottom)); }
+    .review-header { margin-bottom:8px; min-height:44px; gap:10px; }
+    .review-header h1 { font-size:22px; } .review-back { min-width:44px; min-height:44px; }
+    .review-player { font-size:15px; padding:4px 0 7px; } .review-player strong { font-size:17px; }
+    #review-board-host .board-wrapper,.review-player { width:min(100%,calc(100dvh - 240px),650px); }
+    #review-bottom-player { padding:7px 0 4px; }
+    .review-layout { gap:12px; }
+    .review-details { max-height:none; overflow:visible; padding:0; width:100%; }
+    .review-moves-panel { padding:12px; border-radius:18px; }
+    .review-moves-panel #moves-title { font-size:18px; display:inline-block; margin:0 8px 10px 0; }
+    .review-moves-panel > .studio-open { float:right; font-size:12px; min-height:44px; }
+    .mobile-review-tabs { clear:both; display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px; padding:5px; background:#0b1424; border:1px solid #e6bb6322; border-radius:12px; margin:8px 0 12px; }
+    .mobile-review-tabs button { border:0; background:transparent; color:#abb8cd; min-height:44px; font:inherit; font-size:12px; border-radius:8px; }
+    .mobile-review-tabs [aria-selected="true"] { color:#241b0b; background:linear-gradient(120deg,#ffe7b4,#dab466); font-weight:700; }
+    .review-screen[data-tab="moves"] #chess-guru,.review-screen[data-tab="moves"] #review-statistics,.review-screen[data-tab="guru"] #review-moves-list,.review-screen[data-tab="guru"] #review-statistics,.review-screen[data-tab="statistics"] #chess-guru,.review-screen[data-tab="statistics"] #review-moves-list { display:none; }
+    .review-moves-list { min-height:0; max-height:none; overflow:visible; }
+    .review-move-row { min-height:48px; padding:3px 0; }
+    .review-move-cell { min-height:44px; }
+    .review-controls { position:fixed; z-index:10; bottom:0; left:0; right:0; width:100%; display:grid; grid-template-columns:44px 1fr 1fr 44px; gap:5px; padding:6px max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)); margin:0; background:#101b2cf5; border-top:1px solid #e6bb6350; }
+    #review-step-label { grid-column:1/-1; grid-row:1; font-size:12px; min-height:20px; }
+    .review-controls .btn { min-height:44px; min-width:0; padding:8px; margin:0; font-size:13px; }
+    #review-first-btn { grid-column:1; } #review-prev-btn { grid-column:2; } #review-next-btn { grid-column:3; } #review-last-btn { grid-column:4; }
+    .chess-guru { margin-top:0; padding-top:8px; border-top:0; }
+    #review-statistics { margin-top:0; } #review-statistics > summary { display:none; }
+    #review-statistics .review-summary-table { width:100%; font-size:13px; }
+    #board-studio { border-radius:22px 22px 12px 12px; max-height:calc(100dvh - 20px - env(safe-area-inset-bottom)); padding:22px 18px max(18px,env(safe-area-inset-bottom)); }
+    .studio-close { min-width:44px; min-height:44px; }
+    .theme-choice { min-height:70px; } .studio-row select { font-size:16px; }
+    .quit-confirm-dialog { width:min(440px,calc(100% - 24px)); padding:22px 16px; max-height:calc(100dvh - 24px); overflow:auto; }
+}
+@media(max-width:900px) and (max-height:560px) { .review-controls { position:static; } .review-screen { padding-bottom:16px; } #review-board-host .board-wrapper,.review-player { width:min(100%,280px); } }
+#promotion-picker { margin:auto; width:min(420px,calc(100% - 24px)); padding:24px; color:#f7e5bf; background:#152136; border:1px solid #e6bb6366; border-radius:20px; }
+#promotion-picker::backdrop { background:#020617bb; }
+#promotion-picker h2 { font-size:21px; margin-bottom:10px; }
+#promotion-picker p { font-size:13px; margin-bottom:16px; }
+#promotion-picker form { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+#promotion-picker button { min-height:48px; border:1px solid #e6bb6355; border-radius:10px; background:#e6bb6315; color:#ffe4ab; font:inherit; }
+@media(max-width:900px) { #game-screen { justify-content:flex-start; } #game-screen [hidden] { display:none !important; } }

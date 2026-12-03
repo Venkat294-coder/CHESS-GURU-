@@ -1,0 +1,110 @@
+.endgame-overlay { pointer-events: auto; background: #020617b8; backdrop-filter: blur(9px); padding: 24px 14px; align-items: safe center; }
+.endgame-dialog { width: min(100%, 500px); padding: clamp(22px, 5vw, 32px); border: 1px solid #ffffff12; border-radius: 28px; background: radial-gradient(ellipse at 50% -20%, #29345488, transparent 48%), #0c1224; box-shadow: 0 30px 100px #0009; }
+.close-result { position: absolute; right: 16px; top: 12px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #ffffff08; color: #b7c1d3; font-size: 25px; cursor: pointer; }
+.endgame-dialog:focus { outline: none; }
+.result-trophy { width: 42px; height: 42px; color: #f9c83f; margin: 0 auto 12px; filter: drop-shadow(0 2px 10px #edb62435); }
+.endgame-dialog .endgame-title { color: #ffd04b; text-shadow: none; font-size: clamp(26px, 6vw, 36px); line-height: 1.2; margin: 0 0 8px; letter-spacing: -.04em; }
+.result-eyebrow { color: #a8afc1; font-size: clamp(10px, 2.7vw, 13px); letter-spacing: .04em; }
+.endgame-dialog .endgame-reason { color: #8e9bb2; margin: 7px 0 18px; font-size: 12px; }
+.accuracy-cards { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; }
+.accuracy-card { padding: 18px 8px 16px; border: 1px solid #ffffff04; border-radius: 22px; min-width: 0; }
+.white-card { --accent: #2ed3a1; color: var(--accent); background: linear-gradient(145deg, #0e393c, #10303a); }
+.black-card { --accent: #ffa348; color: var(--accent); background: linear-gradient(145deg, #35203f, #2c203e); }
+.accuracy-king { font-family: 'Segoe UI Symbol', serif; font-size: 35px; line-height: 1.2; }
+.accuracy-card h3 { color: #f3f6fb; font-size: 18px; margin: 8px 0 12px; font-weight: 700; }
+.accuracy-ring { position: relative; width: 100%; max-width: 185px; aspect-ratio: 1; margin: auto; }
+.accuracy-ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.accuracy-ring circle { fill: none; stroke-width: 8; }
+.ring-track { stroke: #ffffff0c; }
+.ring-progress { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; transition: none; }
+.ring-value { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; }
+.ring-value strong { font-size: clamp(24px, 6.5vw, 38px); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.ring-value span { color: #c6d2df; font-size: clamp(9px, 2.7vw, 12px); font-weight: 400; }
+.result-classifications { margin: 16px 0; padding: 14px 18px; background: #172135; border: 1px solid #ffffff03; border-radius: 18px; }
+.result-stat { display: grid; grid-template-columns: 36px minmax(0,1fr) 36px; align-items: center; padding: 8px 0; color: var(--stat-color); font-size: clamp(13px, 3.8vw, 18px); font-variant-numeric: tabular-nums; }
+.result-stat > :first-child { text-align: left; }
+.result-stat > :last-child { text-align: right; }
+.result-stat-label { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; }
+.stat-icon { width: 20px; font-size: 21px; font-family: 'Segoe UI Symbol', sans-serif; }
+.analysis-status { color: #50d1b0; font-size: 13px; line-height: 1.5; margin: 12px 0 8px; }
+.analysis-status.is-error { color: #fca5a5; }
+#analysis-progress { display: block; width: 100%; height: 5px; border: 0; border-radius: 4px; margin: 8px 0 14px; accent-color: #2ed3a1; }
+#analysis-progress[hidden] { display: none; }
+#analysis-progress::-webkit-progress-bar { background: #243149; border-radius: 4px; }
+#analysis-progress::-webkit-progress-value { background: linear-gradient(90deg, #22d3ee, #2ed3a1); border-radius: 4px; }
+.endgame-dialog .review-engine-mode { display: block; color: #a4adc2; background: none; border: none; font-size: 12px; line-height: 1.6; margin: 10px 0 16px; padding: 0; }
+.endgame-dialog .review-open-btn, .endgame-dialog .play-again-btn { display: block; width: 100%; max-width: none; margin: 12px 0 0; border-radius: 15px; min-height: 52px; padding: 12px; font-size: 17px; font-weight: 700; }
+.endgame-dialog .review-open-btn { background: linear-gradient(120deg, #eac575, #d7b263); border: 1px solid #efd493; color: #13151b; box-shadow: 0 5px 20px #dbb6690c; }
+.endgame-dialog .review-open-btn:hover:not(:disabled) { background: #f1d18b; transform: translateY(-1px); }
+.endgame-dialog .review-open-btn:disabled { opacity: .45; cursor: wait; }
+.endgame-dialog .play-again-btn { color: #eef2ff; background: transparent; border: 1px solid #515b74; }
+.result-menu { margin: 16px auto 0; border: 0; background: none; color: #a1acc3; font: inherit; font-size: 12px; cursor: pointer; }
+.evaluation-graph { margin-top: 16px; border: 1px solid #ffffff15; border-radius: 12px; overflow: hidden; background: #111c30; }
+.evaluation-graph svg { display: block; width: 100%; height: 130px; }
+.evaluation-graph p { color: #aab9d0; font-size: 12px; padding: 8px 12px; }
+.evaluation-graph .graph-point { fill: transparent; cursor: pointer; }
+.evaluation-graph .graph-point:hover, .evaluation-graph .graph-point:focus { fill: #f6cf74; outline: none; }
+.btn:focus-visible, .close-result:focus-visible, .result-menu:focus-visible { outline: 2px solid #f6cf74; outline-offset: 4px; }
+@media (max-width: 360px) { .endgame-dialog { padding: 20px 14px; } .accuracy-cards { gap: 8px; } .result-classifications { padding: 10px 12px; } }
+@media (prefers-reduced-motion: reduce) { .ring-progress { transition: none; } .endgame-dialog { animation: none; } .confetti-layer { display: none; } }
+
+.result-back { position:absolute; left:16px; top:12px; width:40px; height:40px; border:1px solid #efd49366; border-radius:12px; background:#eac57515; color:#f2d38b; font-size:27px; cursor:pointer; }
+.result-back:hover { background:#eac57530; }
+.review-metric-note { color:#aab9d0; font-size:12px; max-width:46em; line-height:1.5; }
+.result-back:focus-visible { outline:2px solid #f6cf74; outline-offset:3px; }
+
+/* Reference-style review: the board and the selected move are the primary content. */
+body:has(#review-screen.active) { background:#fafbfc; }
+.review-screen { inset: 24px; width: calc(100% - 48px); height: calc(100dvh - 48px); margin: auto; max-width: 1440px; padding: 22px 18px; border-radius: 24px; background: linear-gradient(180deg,#ffffff28,transparent 34px),#0c1224; }
+.review-header { justify-content: flex-start; gap: 14px; margin-bottom: 22px; }
+.review-header h1 { color:#dfb760; font-size:28px; font-weight:650; }
+.review-back { border:0; background:transparent; color:#dfb760; font-size:28px; cursor:pointer; padding:0 3px; min-width:24px; min-height:40px; }
+.review-back:focus-visible { outline:2px solid #dfb760; outline-offset:4px; border-radius:4px; }
+.review-layout { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; }
+.review-board-panel { background:transparent; border:0; box-shadow:none; padding:0; }
+#review-board-host .board-wrapper { width:min(100%,calc(100dvh - 245px),760px); padding:0; border:0; border-radius:0; box-shadow:none; }
+#review-board-host .board-b72b1 { border:0; }
+#review-board-host .white-1e1d7 { background:#f0dbb7; color:#78916e; }
+#review-board-host .black-3c85d { background:#7e9773; color:#f0dbb7; }
+#review-board-host img[data-piece="bP"] { filter:brightness(0) saturate(100%) invert(36%) sepia(20%) saturate(1198%) hue-rotate(218deg) brightness(95%) contrast(86%); }
+.review-player { display:flex; justify-content:space-between; align-items:center; width:min(100%,calc(100dvh - 245px),760px); padding:6px 0 14px; font-size:23px; line-height:1.4; }
+.review-player strong { color:#e5e7eb; font-size:22px; font-weight:600; font-variant-numeric:tabular-nums; }
+.review-player[data-color="black"] > span { color:#ff9438; }
+.review-player[data-color="white"] > span { color:#eef2f7; }
+#review-bottom-player { padding:12px 0 2px; }
+.review-details { display:block; height:auto; }
+.review-moves-panel { padding:18px 14px; border:0; border-radius:20px; background:#182235; box-shadow:none; }
+.review-moves-panel h2 { font-size:24px; font-weight:650; margin:0 0 12px; }
+.review-moves-list { min-height:150px; max-height:32dvh; border:0; border-radius:0; scrollbar-width:thin; scrollbar-color:#45516a transparent; }
+.review-move-row { grid-template-columns:32px minmax(0,1fr) minmax(0,1fr); padding:12px 0; gap:8px; min-height:52px; border:0; }
+.review-move-number { font-size:19px; color:#c3c7d0; }
+.review-move-number::after { content:'.'; }
+.review-move-cell { display:flex; justify-content:center; align-items:center; gap:6px; color:var(--move-color); padding:5px; border-radius:6px; }
+.review-move-cell:nth-child(3) { justify-content:flex-end; }
+.review-move-cell small,.review-evaluation-pair { display:none; }
+.review-move-badge { padding:0; border:0; border-radius:0; background:none; font-size:22px; font-weight:550; white-space:nowrap; }
+.review-move-symbol { color:var(--move-color); font-size:23px; }
+.review-move-row[role="button"].selected { background:transparent; }
+.review-move-cell.selected { outline:0; background:#ffffff08; }
+.review-move-row[role="button"]:hover { background:#ffffff05; }
+.review-selected { border-top:2px solid #364254; padding-top:26px; margin-top:14px; }
+.review-detail-label { color:#c3c7d0; font-size:20px; margin:0 0 18px; }
+#review-selected-san { font-size:23px; font-weight:600; margin-bottom:24px; }
+#review-selected-classification { font-size:23px; margin-bottom:24px; }
+#review-selected-accuracy { font-size:28px; font-weight:650; margin-bottom:18px; }
+#review-selected-alternative { color:#d7b263; font-size:16px; line-height:1.5; }
+.review-advanced { margin-top:22px; color:#aab9d0; font-size:13px; }
+.review-advanced > summary { cursor:pointer; padding:12px 0; color:#dfb760; }
+.review-advanced .review-summary-panel { background:transparent; border:0; padding:14px 0; box-shadow:none; }
+.review-controls { gap:6px; }
+.review-controls .btn { background:#182235; color:#e5e7eb; border:1px solid #364254; box-shadow:none; }
+.review-highlight-key { font-size:11px; }
+@media(max-width:900px) {
+  .review-screen { inset:0; width:100%; height:100dvh; border-radius:0; padding:16px; }
+  .review-layout { grid-template-columns:minmax(0,1fr); gap:20px; }
+  #review-board-host .board-wrapper,.review-player { width:min(100%,calc(100dvh - 180px),650px); }
+  .review-header { margin-bottom:12px; }
+  .review-header h1 { font-size:25px; }
+  .review-player { font-size:20px; }
+  .review-moves-list { max-height:40dvh; }
+}

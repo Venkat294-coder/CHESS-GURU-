@@ -1,0 +1,52 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts
+      - name: Fetch verified official native Stockfish 19
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'stockfish19.zip'
+          Invoke-WebRequest -Uri 'https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-windows-x86-64-universal.zip' -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne '3C8BF1F9EA66A09350A40DF4F632288285AC206D99F33AB5842C408FC30B48A7') { throw 'Stockfish checksum mismatch' }
+          $destination = Join-Path $env:RUNNER_TEMP 'stockfish19'
+          Expand-Archive -LiteralPath $archive -DestinationPath $destination
+          $engine = @(Get-ChildItem -LiteralPath $destination -Recurse -File -Filter '*.exe' | Where-Object Name -Like 'stockfish*')
+          if ($engine.Count -ne 1) { throw 'Expected one official Stockfish executable' }
+          "STOCKFISH_ANALYSIS_PATH=$($engine[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Dependency advisory check
+        run: npm audit --omit=dev --audit-level=high
+      - name: Unit and negative security tests
+        run: npm test
+      - name: Gameplay and multiplayer browser checks
+        run: npm run test:browser
+      - name: Responsive board and Guru checks
+        run: |
+          npm run test:review-board
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run test:guru
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run test:appearance
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run test:mobile

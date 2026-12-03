@@ -1,0 +1,33 @@
+{
+  "name": "my-first-game-backend",
+  "version": "1.0.0",
+  "description": "Stockfish-powered Chess Guru backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "test": "node --test utils/*.test.js sockets/*.test.js",
+    "test:mobile": "node tests/mobile.browser.js",
+    "test:browser": "node tests/review.browser.js",
+    "test:guru": "node tests/guru.browser.js",
+    "test:appearance": "node tests/appearance.browser.js",
+    "test:review-board": "node tests/reviewBoard.browser.js",
+    "benchmark:analysis": "node tests/benchmarkAnalysis.js",
+    "benchmark:optimization": "node tests/optimizationBenchmark.js",
+    "benchmark:browser": "node tests/optimization.browser.js",
+    "benchmark:accuracy-quality": "node tests/accuracyQualityBenchmark.js"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "cors": "^2.8.6",
+    "express": "^4.22.3",
+    "socket.io": "^4.8.4",
+    "stockfish": "19.0.1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "GPL-3.0-only",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -1,0 +1,84 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+module.exports = async function appearanceChecks({ a, evaluate, command, until, pause, folder }) {
+  const screenshot = async name => {
+    const { data } = await command('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }, a);
+    fs.writeFileSync(path.join(folder, name + '.png'), Buffer.from(data, 'base64'));
+  };
+  const change = async (name, value) => evaluate(a, `(()=>{const e=document.getElementById('studio-${name}');${typeof value === 'boolean' ? `e.checked=${value}` : `e.value=${JSON.stringify(value)}`};e.dispatchEvent(new Event('${name === 'volume' ? 'input' : 'change'}'));})()`);
+  await evaluate(a, "document.querySelector('[data-open-studio]').click()");
+  assert.equal(await evaluate(a, "document.getElementById('board-studio').open"), true);
+  await evaluate(a, "document.querySelector('[data-theme=royal]').click()");
+  await change('pieces', 'atelier'); await change('volume', 35); await change('sound', false);
+  await change('motion', false); await change('orientation', 'black');
+  await evaluate(a, "document.querySelector('.studio-close').click();document.getElementById('mode-robot').click()");
+  await until(async () => evaluate(a, "document.querySelectorAll('#board img').length===32 && [...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth>0)"), 'local Atelier images');
+  assert.equal(await evaluate(a, 'board.orientation()'), 'black');
+  assert.equal(await evaluate(a, "document.documentElement.dataset.motion"), 'off');
+  assert.equal(await evaluate(a, 'getCueAudioContext()'), null);
+  assert.equal(await evaluate(a, "document.querySelector('#board img').getAttribute('src').includes('/atelier/')"), true);
+  await evaluate(a, "window.savedFen=game.fen();window.savedHistory=game.history();document.querySelector('#game-screen [data-open-studio]').click()");
+  await change('pieces', 'classic');
+  assert.equal(await evaluate(a, 'game.fen()===savedFen && JSON.stringify(game.history())===JSON.stringify(savedHistory)'), true);
+  assert.equal(await evaluate(a, 'board.orientation()'), 'black');
+  assert.equal(await evaluate(a, "moveSoundPool.every(s=>s.muted&&s.volume===0.35)"), true);
+  await change('orientation', 'auto');
+  assert.equal(await evaluate(a, 'board.orientation()'), 'white');
+  await evaluate(a, "document.getElementById('studio-flip').click()");
+  assert.equal(await evaluate(a, 'board.orientation()'), 'black');
+  await change('orientation', 'auto');
+  await change('pieces', 'atelier');
+  await evaluate(a, "document.querySelector('.studio-close').click();document.getElementById('start-match-btn').click();document.querySelector('#board .square-e2').click()");
+  assert.equal(await evaluate(a, 'selectedSquare'), 'e2');
+  await evaluate(a, "document.querySelector('#game-screen [data-open-studio]').click()");
+  await change('pieces', 'classic');
+  await evaluate(a, "document.querySelector('.studio-close').click();document.querySelector('#board .square-e4').click()");
+  assert.equal(await evaluate(a, "game.history()[0]"), 'e4');
+  await until(async () => evaluate(a, 'game.history().length>=2'), 'bot reply after changing pieces');
+  await evaluate(a, "document.getElementById('quit-match-btn').click();document.getElementById('confirm-quit-btn').click()");
+  await until(async () => evaluate(a, 'reviewCompleted && gameReview!==null'), 'complete genuine review');
+  await evaluate(a, "document.getElementById('open-review-btn').click();window.originalReview=JSON.stringify(gameReview);window.appearanceRequests=0;const originalEmit=socket.emit.bind(socket);socket.emit=function(name,...args){if(name==='chess:request-review')window.appearanceRequests++;return originalEmit(name,...args)}");
+  await evaluate(a, "document.querySelector('#review-screen [data-open-studio]').click()");
+  await change('pieces', 'atelier'); await change('orientation', 'black');
+  await change('motion', true);
+  await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, a);
+  await until(async () => evaluate(a, "document.documentElement.dataset.motion==='off'"), 'system reduced motion');
+  for (const theme of ['heritage', 'royal', 'amethyst', 'rose']) {
+    await evaluate(a, `document.querySelector('[data-theme=${theme}]').click()`);
+    assert.equal(await evaluate(a, 'document.documentElement.dataset.boardTheme'), theme);
+  }
+  const measurements = [];
+  for (const [width, height, theme] of [[390,844,'rose'], [768,1024,'amethyst'], [1440,900,'royal']]) {
+    await command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 }, a);
+    await evaluate(a, `document.querySelector('[data-theme=${theme}]').click()`);
+    await pause(250); await screenshot(`studio-${width}`);
+    const dialog = await evaluate(a, "(()=>{const r=document.getElementById('board-studio').getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}})()");
+    assert.ok(dialog.left>=0 && dialog.right<=width && dialog.top>=0 && dialog.bottom<=height);
+    await evaluate(a, "document.querySelector('.studio-close').click();setReviewStep(1)");
+    await pause(250);
+    await until(async () => evaluate(a, "[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth>0)"), 'pieces after resizing');
+    const geometry = await evaluate(a, "(()=>{const r=document.querySelector('#board .board-b72b1').getBoundingClientRect();return {w:r.width,h:r.height,bottom:r.bottom,squares:document.querySelectorAll('#board .square-55d63').length,coords:document.querySelectorAll('#board .notation-322f9').length,overflow:document.documentElement.scrollWidth>innerWidth}})()");
+    assert.equal(geometry.squares,64); assert.equal(geometry.coords,16); assert.ok(Math.abs(geometry.w-geometry.h)<1); assert.ok(geometry.bottom<=height); assert.equal(geometry.overflow,false);
+    assert.equal(await evaluate(a, 'board.orientation()'), 'black');
+    assert.equal(await evaluate(a, 'board.fen()===gameReview.moves[0].fenAfter.split(" ")[0]'), true);
+    await screenshot(`review-${width}`); measurements.push({ width,height,...geometry });
+    await evaluate(a, "document.querySelector('#review-screen [data-open-studio]').click()");
+  }
+  assert.equal(await evaluate(a, 'appearanceRequests'), 0);
+  assert.equal(await evaluate(a, 'JSON.stringify(gameReview)===originalReview'), true);
+  const saved = await evaluate(a, 'JSON.parse(localStorage.getItem("arcade-chess-appearance-v1"))');
+  assert.equal(saved.pieces,'atelier'); assert.equal(saved.orientation,'black'); assert.equal(saved.sound,false);
+  await command('Page.reload', {}, a);
+  await until(async () => evaluate(a, "typeof ChessAppearance!=='undefined' && document.querySelectorAll('[data-theme]').length===4"), 'preferences after reload');
+  assert.deepEqual(await evaluate(a, 'ChessAppearance.value'), saved);
+  await evaluate(a, "localStorage.setItem('arcade-chess-appearance-v1',JSON.stringify({theme:'__proto__',pieces:'../bad',volume:900,orientation:'invalid',sound:'false'}))");
+  await command('Page.reload', {}, a);
+  await until(async () => evaluate(a, "typeof ChessAppearance!=='undefined' && document.querySelectorAll('[data-theme]').length===4"), 'invalid preference recovery');
+  assert.equal(await evaluate(a, 'ChessAppearance.value.theme'), 'heritage');
+  assert.equal(await evaluate(a, 'ChessAppearance.value.pieces'), 'classic');
+  assert.equal(await evaluate(a, 'ChessAppearance.value.volume'), 100);
+  fs.writeFileSync(path.join(folder,'results.json'), JSON.stringify({ passed:true, measurements, assertions:'Preferences, local assets, actual bot play, cached review, orientation, reduced motion, reload and invalid storage' },null,2));
+  console.log('Board Studio browser checks passed', measurements);
+};

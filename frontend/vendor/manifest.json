@@ -1,0 +1,37 @@
+[
+  {
+    "Url": "https://code.jquery.com/jquery-3.7.1.min.js",
+    "Hash": "FC9A93DD241F6B045CBFF0481CF4E1901BECD0E12FB45166A8F17F95823F0B1A",
+    "Name": "jquery-3.7.1.min.js"
+  },
+  {
+    "Url": "https://raw.githubusercontent.com/jquery/jquery/3.7.1/LICENSE.txt",
+    "Hash": "D4DB9EBE6F29F5168EAC45AD713F055623AC5D0DCD5BA92DA23D650AE012020D",
+    "Name": "jquery-LICENSE.txt"
+  },
+  {
+    "Url": "https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js",
+    "Hash": "68D033595FF24F38A50534B0DA8FA14A76B8C0F3B3E6B7D2636BFA26C47F6675",
+    "Name": "chessboard-1.0.0.min.js"
+  },
+  {
+    "Url": "https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css",
+    "Hash": "1C1748D2ED9803ED44311A4B04ADA62A2AE3508EA91B6B4B29872E5C4DD77DDE",
+    "Name": "chessboard-1.0.0.min.css"
+  },
+  {
+    "Url": "https://raw.githubusercontent.com/oakmac/chessboardjs/v1.0.0/LICENSE.md",
+    "Hash": "D33E835C372360941E425214C06C2063F7058D850B9A0153D5A624C1CAB9BF31",
+    "Name": "chessboard-LICENSE.md"
+  },
+  {
+    "Url": "https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js",
+    "Hash": "7AA430DF2B9311849040851ADEF30C4DE49F6C8CEFDB80645A4262F1F95C445F",
+    "Name": "chess-0.10.3.min.js"
+  },
+  {
+    "Url": "https://raw.githubusercontent.com/jhlywa/chess.js/v0.10.3/LICENSE",
+    "Hash": "C09370A8369F5626B396DBB8F77306DD9BBCC48F973977F37067E06DE29684AD",
+    "Name": "chess-LICENSE.txt"
+  }
+]

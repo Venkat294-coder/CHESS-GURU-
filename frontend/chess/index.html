@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>ArcadeChess - Offline & Multiplayer</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="review.css">
+    <link rel="stylesheet" href="../brand.css">
+    <link rel="stylesheet" href="appearance.css">
+    <link rel="stylesheet" href="guru.css">
+    <link rel="stylesheet" href="mobile.css">
+    <!-- Chessboard CSS & JS CDNs -->
+    <link rel="stylesheet" href="../vendor/chessboard-1.0.0.min.css">
+</head>
+<body>
+
+    <!-- SCREEN 2: GAME MODES -->
+    <div id="modes-screen" class="screen active">
+        <img class="brand-mark" src="../assets/chess-logo.png" alt="" width="80" height="80">
+        <p class="brand-eyebrow">YOUR NEXT MOVE</p>
+        <h2>Select Game Mode</h2>
+        <div class="mode-buttons">
+            <button id="mode-robot" class="btn mode-card"><span class="mode-icon" aria-hidden="true">&#9816;</span><span><strong>You vs Robot</strong><small>Challenge the engine</small></span><span class="mode-arrow" aria-hidden="true">&#8599;</span></button>
+            <button id="mode-other" class="btn mode-card"><span class="mode-icon" aria-hidden="true">&#9812;</span><span><strong>You vs Other (Online)</strong><small>Matchmaking coming soon</small></span><span class="mode-arrow" aria-hidden="true">&#8599;</span></button>
+            <button id="mode-custom" class="btn mode-card"><span class="mode-icon" aria-hidden="true">&#9814;</span><span><strong>Custom Play</strong><small>A private room. A friendly rivalry.</small></span><span class="mode-arrow" aria-hidden="true">&#8599;</span></button>
+        </div>
+        <button type="button" class="studio-open" data-open-studio>⚙ Board Studio</button>
+        <a class="hub-link" href="../index.html">&#8592; Back to Home</a>
+    </div>
+
+    <!-- SCREEN 3: ROOM LOBBY -->
+    <div id="custom-screen" class="screen">
+        <img class="brand-mark" src="../assets/chess-logo.png" alt="" width="80" height="80">
+        <p class="brand-eyebrow">PLAY TOGETHER</p>
+        <h2>Room Lobby</h2>
+        <div class="custom-actions">
+            <button id="create-room-btn" class="btn">Create Room</button>
+            <div class="join-section">
+                <input type="text" id="room-code-input" placeholder="10-character code" maxlength="10" aria-label="Room code">
+                <button id="join-room-btn" class="btn">Join Room</button>
+            </div>
+        </div>
+        <section id="room-lobby-panel" class="room-lobby-panel hidden" aria-live="polite">
+            <div class="room-code-card">
+                <span>Room code</span>
+                <strong id="room-code-display">-----</strong>
+                <button id="copy-room-code-btn" class="btn copy-code-btn" type="button">Copy Code</button>
+            </div>
+            <div class="player-slots">
+                <div id="host-slot" class="player-slot filled">
+                    <span class="player-piece" aria-hidden="true">&#9812;</span>
+                    <div><strong>Host - White</strong><span id="host-player-status">Waiting to create room</span></div>
+                </div>
+                <div id="guest-slot" class="player-slot waiting">
+                    <span class="player-piece" aria-hidden="true">&#9818;</span>
+                    <div><strong>Player 2 - Black</strong><span id="guest-player-status">Waiting for player...</span></div>
+                </div>
+            </div>
+            <button id="start-room-match-btn" class="btn primary-btn start-room-btn" type="button" hidden disabled>Start Match</button>
+        </section>
+        <div id="room-status" class="status-text" role="status"></div>
+        <button id="lobby-back-btn" class="back-btn">Back</button>
+    </div>
+    <!-- SCREEN 4: GAME BOARD & DYNAMIC CONTROL PANEL -->
+    <div id="game-screen" class="screen wide-screen">
+        <header class="mobile-game-header"><img src="../assets/chess-logo.png" alt="" width="38" height="38"><span>Arcade<span class="mobile-gold">Chess</span><small>Make your next move</small></span><button type="button" class="studio-open" data-open-studio aria-label="Open Board Studio">&#9881; Board</button></header>
+        <main class="game-container-flex">
+            <div id="mobile-top-clock" class="mobile-clock-rail"></div>
+            <div id="mobile-bottom-clock" class="mobile-clock-rail"></div>
+            <section class="board-wrapper" aria-label="Chess board">
+                <div id="board" aria-label="Chess position"></div>
+            </section>
+            
+            <aside class="game-control-panel" aria-label="Game controls">
+                <button type="button" class="studio-open" data-open-studio>⚙ Board Studio</button>
+                <h2 id="game-title">You vs Robot</h2>
+                
+                <div id="timers-section" class="clocks-container hidden">
+                    <div id="bot-clock-box" class="clock-box">
+                        <span id="bot-clock-label">Black</span>
+                        <div id="bot-clock" class="clock-time" role="timer" aria-label="Black time remaining">10:00</div>
+                    </div>
+                    <div id="player-clock-box" class="clock-box">
+                        <span id="player-clock-label">White</span>
+                        <div id="player-clock" class="clock-time" role="timer" aria-label="White time remaining">10:00</div>
+                    </div>
+                </div>
+                
+                <button id="start-match-btn" class="btn primary-btn">Start Match</button>
+                <div id="game-status" class="status-text">Pieces placed! Click "Start Match" when ready.</div>
+                
+                <button id="show-result-btn" class="btn" type="button" hidden>Game Result</button>
+                <button id="quit-match-btn" class="btn back-btn">Quit Game</button>
+            </aside>
+        </main>
+    </div>
+
+    <div id="quit-confirm-overlay" class="quit-confirm-overlay" hidden>
+        <section class="quit-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="quit-confirm-title" aria-describedby="quit-confirm-message">
+            <h2 id="quit-confirm-title">Quit this match?</h2>
+            <p id="quit-confirm-message">Are you sure you want to quit the current match? Your progress will be lost.</p>
+            <div class="quit-confirm-actions">
+                <button id="cancel-quit-btn" class="btn back-btn" type="button">No</button>
+                <button id="confirm-quit-btn" class="btn danger-btn" type="button">Quit</button>
+            </div>
+        </section>
+    </div>
+
+    <div id="endgame-overlay" class="endgame-overlay" hidden>
+        <div class="confetti-layer" aria-hidden="true"></div>
+        <section class="endgame-dialog" role="dialog" aria-modal="true" aria-labelledby="endgame-title" aria-describedby="review-status" tabindex="-1">
+            <button id="endgame-menu-btn" class="result-back" type="button" aria-label="Back to gameplay modes">&#8592;</button>
+            <button id="close-result-btn" class="close-result" type="button" aria-label="Close game result">&#215;</button>
+            <svg class="result-trophy" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4h14v8a7 7 0 0 1-14 0V4Z M9 6H4v4a6 6 0 0 0 6 6m13-10h5v4a6 6 0 0 1-6 6M16 19v7m-6 2h12" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <h2 id="endgame-title" class="endgame-title"></h2>
+            <p class="result-eyebrow">GAME REVIEW <span aria-hidden="true">&middot;</span> <span id="analysis-state">ANALYSING</span></p>
+            <p id="endgame-reason" class="endgame-reason"></p>
+            <div class="accuracy-cards">
+                <article class="accuracy-card white-card" aria-labelledby="white-accuracy-label">
+                    <span class="accuracy-king" aria-hidden="true">&#9812;</span>
+                    <h3 id="white-accuracy-label">White</h3>
+                    <div class="accuracy-ring">
+                        <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="51"/><circle id="white-ring" class="ring-progress" cx="60" cy="60" r="51" pathLength="100"/></svg>
+                        <div class="ring-value"><strong id="white-accuracy">&mdash;</strong><span>ACCURACY</span></div>
+                    </div>
+                </article>
+                <article class="accuracy-card black-card" aria-labelledby="black-accuracy-label">
+                    <span class="accuracy-king" aria-hidden="true">&#9818;</span>
+                    <h3 id="black-accuracy-label">Black</h3>
+                    <div class="accuracy-ring">
+                        <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="51"/><circle id="black-ring" class="ring-progress" cx="60" cy="60" r="51" pathLength="100"/></svg>
+                        <div class="ring-value"><strong id="black-accuracy">&mdash;</strong><span>ACCURACY</span></div>
+                    </div>
+                </article>
+            </div>
+            <div id="result-classifications" class="result-classifications" aria-label="Move classifications for White and Black"></div>
+            <p id="review-status" class="analysis-status" role="status">Stockfish is analysing your game...</p>
+            <progress id="analysis-progress" value="0" max="1" aria-label="Half-moves analysed"></progress>
+            <p id="review-engine-mode" class="review-engine-mode">Stockfish 19 NNUE &middot; Standard Review</p>
+            <button id="cancel-review-btn" class="result-menu" type="button">Cancel Analysis</button>
+            <button id="retry-review-btn" class="btn back-btn" type="button" hidden>Retry Analysis</button>
+            <button id="open-review-btn" class="btn review-open-btn" type="button" disabled>Game Review</button>
+        </section>
+    </div>
+
+    <section id="review-screen" class="screen review-screen" aria-labelledby="review-title" hidden>
+        <header class="review-header">
+            <button id="review-back-btn" class="review-back" type="button" aria-label="Back to gameplay modes">&#8592;</button>
+            <h1 id="review-title">Game Review</h1>
+        </header>
+        <p id="review-error" class="review-error" aria-live="polite" hidden></p>
+
+        <div class="review-layout">
+            <section class="review-board-panel" aria-label="Reviewed chess position">
+                <div class="review-player" id="review-top-player"><span id="review-top-name">&#9818; Black</span><strong id="review-top-accuracy">&mdash;</strong></div>
+                <div id="review-board-host"></div>
+                <div class="review-player" id="review-bottom-player"><span id="review-bottom-name">&#9812; White</span><strong id="review-bottom-accuracy">&mdash;</strong></div>
+                <div class="review-controls" aria-label="Move step controls">
+                    <button id="review-first-btn" class="btn" type="button" aria-label="First position">|&lt;</button>
+                    <button id="review-prev-btn" class="btn" type="button">&lt; Prev</button>
+                    <span id="review-step-label" aria-live="polite">Start position</span>
+                    <button id="review-next-btn" class="btn" type="button">Next &gt;</button>
+                    <button id="review-last-btn" class="btn" type="button" aria-label="Last position">&gt;|</button>
+                </div>
+                <p class="review-highlight-key"><span class="played-key"></span> Played move <span class="best-key"></span> Engine&#39;s best move</p>
+            </section>
+
+            <aside class="review-details">
+                <section class="review-moves-panel" aria-labelledby="moves-title">
+                    <h2 id="moves-title">Move history</h2>
+                    <button type="button" class="studio-open" data-open-studio>⚙ Board Studio</button>
+                    <nav class="mobile-review-tabs" role="tablist" aria-label="Review sections"><button id="tab-moves" type="button" role="tab" aria-controls="review-moves-list" aria-selected="true" data-review-tab="moves">Moves</button><button id="tab-guru" type="button" role="tab" aria-controls="chess-guru" aria-selected="false" tabindex="-1" data-review-tab="guru">Chess Guru</button><button id="tab-statistics" type="button" role="tab" aria-controls="review-statistics" aria-selected="false" tabindex="-1" data-review-tab="statistics">Statistics</button></nav>
+                    <div id="review-moves-list" class="review-moves-list" aria-label="Analyzed moves"></div>
+                    <section class="review-selected" aria-label="Selected move details" aria-live="polite">
+                        <p class="review-detail-label">Selected move</p>
+                        <p id="review-selected-san">Starting position</p>
+                        <p id="review-selected-classification">Select a move to review</p>
+                        <p class="review-detail-label">Move accuracy</p>
+                        <p id="review-selected-accuracy">&mdash;</p>
+                        <p id="review-selected-alternative"></p>
+                    </section>
+                    <section id="chess-guru" class="chess-guru" aria-labelledby="guru-title">
+                        <header class="guru-heading"><span class="guru-avatar" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m3 12 13-6 13 6-13 6-13-6Zm6 3v8c5 4 9 4 14 0v-8m6-3v11" stroke-linejoin="round"/></svg></span><div><p class="guru-eyebrow">YOUR PERSONAL COACH</p><h2 id="guru-title">Chess Guru</h2><p>Understand. Learn. Improve.</p></div></header>
+                        <article id="guru-insight" class="guru-insight" aria-live="polite"><div class="guru-move-line"><strong id="guru-classification">Select a move</strong><span id="guru-accuracy"></span></div><p id="guru-explanation">Choose a White or Black move to explore the position.</p><p id="guru-move" class="guru-caption"></p><div class="guru-evaluations"><div><span>Before move</span><strong id="guru-before">—</strong></div><div><span>After move</span><strong id="guru-after">—</strong></div></div><p class="guru-caption">Evaluations from the selected player's perspective.</p></article>
+                        <div id="guru-recommendation" class="guru-recommendation" hidden><h3>✧ Guru’s recommendation</h3><p id="guru-alternative"></p><button id="guru-show" class="guru-secondary" type="button">Show Better Move</button></div>
+                        <div id="guru-replay" class="guru-replay" hidden><p id="guru-replay-label" role="status"></p><div class="guru-replay-controls"><button id="guru-pv-prev" type="button" aria-label="Previous recommended position">←</button><button id="guru-pv-next" type="button">Next move →</button><button id="guru-return" type="button">Return to played move</button></div><p id="guru-pv-line" class="guru-caption"></p></div>
+                        <button id="guru-try" class="guru-primary" type="button" hidden>Try This Move Again</button>
+                        <div id="guru-practice" class="guru-practice" hidden><p id="guru-feedback" role="status">Choose a better legal move on the board.</p><label id="guru-promotion-label" hidden>Promote to <select id="guru-promotion"><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></label><button id="guru-hint" class="guru-secondary" type="button">Show a hint</button><button id="guru-retry" class="guru-secondary" type="button">Reset exercise</button></div>
+                    </section>
+                    <details id="review-statistics" class="review-advanced">
+                        <summary>More game analysis</summary>
+                        <p id="review-step-details" class="review-step-details"></p>
+                        <p class="review-metric-note">Lichess accuracy measures changes in winning chances. It can stay high when a position is already lost.</p>
+                        <div id="evaluation-graph" class="evaluation-graph" aria-label="Evaluation throughout the game"></div>
+                <section class="review-summary-panel" aria-labelledby="summary-title">
+                    <h2 id="summary-title">Move classifications</h2>
+                    <p id="experimental-quality" class="review-metric-note" hidden></p>
+                    <div class="summary-scroll">
+                        <table class="review-summary-table">
+                            <thead><tr><th scope="col">Category</th><th scope="col">White</th><th scope="col">Black</th></tr></thead>
+                            <tbody id="review-summary-body"></tbody>
+                        </table>
+                    </div>
+                    <div class="review-accuracy-summary">
+                        <span>Accuracy</span>
+                        <strong id="review-white-accuracy">White —</strong>
+                        <strong id="review-black-accuracy">Black —</strong>
+                    </div>
+                </section>
+
+                        <button id="review-new-game-btn" class="result-menu" type="button">New Game</button>
+                    </details>
+                </section>
+            </aside>
+        </div>
+    </section>
+    <dialog id="board-studio" aria-labelledby="studio-title" aria-describedby="studio-description">
+        <div class="studio-heading"><div><p class="studio-kicker">MAKE YOUR MOVE</p><h2 id="studio-title">Board Studio</h2></div><form method="dialog"><button class="studio-close" aria-label="Close board settings">&times;</button></form></div>
+        <p id="studio-description" class="studio-intro">Your board. Your signature. Saved on this device for play and review.</p>
+        <fieldset><legend>Board palette</legend><div id="studio-themes"></div></fieldset>
+        <label class="studio-row" for="studio-pieces">Piece collection<select id="studio-pieces"><option value="classic">Classic</option><option value="atelier">Atelier · Gold &amp; Ivory</option></select></label>
+        <label class="studio-row" for="studio-orientation">Board perspective<select id="studio-orientation"><option value="auto">Auto · Your side</option><option value="white">White at bottom</option><option value="black">Black at bottom</option></select></label>
+        <label class="studio-row" for="studio-sound">Game sounds<input id="studio-sound" type="checkbox"></label>
+        <label class="studio-volume" for="studio-volume">Volume<output id="studio-volume-value" for="studio-volume">65%</output><input id="studio-volume" type="range" min="0" max="100" step="5"></label>
+        <label class="studio-row" for="studio-motion">Smooth piece animations<input id="studio-motion" type="checkbox"></label>
+        <p class="studio-note">Your device’s reduced-motion preference is always respected. Flipping changes only your view, never your playing side.</p>
+        <button id="studio-flip" class="studio-open" type="button">⇅ Flip board</button>
+    </dialog>
+    <dialog id="promotion-picker" aria-labelledby="promotion-title"><h2 id="promotion-title">Choose your promotion</h2><p>Your pawn reached the last rank.</p><form method="dialog"><button value="q">Queen</button><button value="r">Rook</button><button value="b">Bishop</button><button value="n">Knight</button><button value="cancel">Cancel</button></form></dialog>
+    <!-- Scripts -->
+    <script defer src="../vendor/jquery-3.7.1.min.js"></script>
+    <script defer src="../vendor/chessboard-1.0.0.min.js"></script>
+    <script defer src="../vendor/chess-0.10.3.min.js"></script>
+    <script defer src="/socket.io/socket.io.min.js"></script>
+    <script defer src="appearance.js"></script>
+    <script defer src="script.js"></script>
+    <script defer src="review-ui.js"></script>
+    <script defer src="guru-engine.js"></script>
+    <script defer src="guru-ui.js"></script>
+    <script defer src="mobile.js"></script>
+</body>
+</html>
