@@ -50,3 +50,6 @@ jobs:
           npm run test:appearance
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run test:mobile
+
+      - name: Game lifecycle and isolated Deep Review regressions
+        run: npm run test:momentic
