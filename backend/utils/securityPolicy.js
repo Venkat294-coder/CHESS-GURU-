@@ -14,4 +14,10 @@ class RoomClock{
  stop(now=performance.now()){this.sync(now);this.active=null;}
  snapshot(){return {whiteMs:this.remaining.w,blackMs:this.remaining.b,active:this.active};}
 }
-module.exports={securityPolicy,RoomClock};
+function timeoutWinner(game,flagged){
+ const winner=flagged==='w'?'b':'w';
+ // A bare king cannot deliver mate, even when the flagged side still has material.
+ if(game.isInsufficientMaterial()||!game.board().flat().some(p=>p&&p.color===winner&&p.type!=='k'))return null;
+ return winner;
+}
+module.exports={securityPolicy,RoomClock,timeoutWinner};
