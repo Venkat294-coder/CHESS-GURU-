@@ -6,7 +6,7 @@ const path = require('path');
 const readline = require('readline');
 const express = require('express');
 const cors = require('cors');
-const {securityPolicy,RoomClock}=require('./utils/securityPolicy');
+const {securityPolicy,RoomClock,timeoutWinner}=require('./utils/securityPolicy');
 const { Server } = require('socket.io');
 const stockfish = require('stockfish');
 const { Chess } = require('chess.js');
@@ -47,9 +47,13 @@ function endRoom(roomCode,room,reason,winner){
  room.ended=true;room.touched=Date.now();room.clock?.stop();startRoomAnalysis(room);
  io.to(roomCode).emit('chess:room-game-ended',{roomCode,reason,winner});
 }
+function endRoomOnTime(code,room,flag){
+ const winner=timeoutWinner(room.game,flag);
+ endRoom(code,room,winner?'Time ran out':'Time ran out — insufficient mating material',winner);
+}
 const roomTimer=setInterval(()=>{
  for(const [code,room] of rooms){
-  if(room.started&&!room.ended){const flag=room.clock.sync();if(flag)endRoom(code,room,'Time ran out',flag==='w'?'b':'w');else io.to(code).emit('chess:clock',{roomCode:code,...room.clock.snapshot()});}
+  if(room.started&&!room.ended){const flag=room.clock.sync();if(flag)endRoomOnTime(code,room,flag);else io.to(code).emit('chess:clock',{roomCode:code,...room.clock.snapshot()});}
   else if(Date.now()-(room.touched||Date.now())>ROOM_TTL_MS){room.reviewController?.abort();reviewService.dispose(room.analysisSession);io.to(code).emit('room-closed',{message:'This room expired.'});for(const id of [room.hostId,room.guestId])io.sockets.sockets.get(id)?.leave(code);rooms.delete(code);}
  }
 },1000);roomTimer.unref();
@@ -576,7 +580,7 @@ io.on('connection', socket => {
     }
     if (!room || !room.started || room.ended || ![room.hostId, room.guestId].includes(socket.id)) return;
 
-    const flag=room.clock.sync();if(flag){endRoom(roomCode,room,'Time ran out',flag==='w'?'b':'w');return;}
+    const flag=room.clock.sync();if(flag){endRoomOnTime(roomCode,room,flag);return;}
     room.touched=Date.now();
     const playerColor = socket.id === room.hostId ? 'w' : 'b';
     let move = null;
@@ -616,7 +620,7 @@ io.on('connection', socket => {
     const room = rooms.get(roomCode);
     if (!room || !room.started || room.ended || ![room.hostId, room.guestId].includes(socket.id)) return;
     const playerColor = socket.id === room.hostId ? 'w' : 'b';
-    const flag=room.clock?.sync();if(flag){endRoom(roomCode,room,'Time ran out',flag==='w'?'b':'w');return;}
+    const flag=room.clock?.sync();if(flag){endRoomOnTime(roomCode,room,flag);return;}
     if (payload.color !== playerColor || payload.reason!=='Resignation') return;
 
     room.ended = true;room.clock?.stop();room.touched=Date.now();

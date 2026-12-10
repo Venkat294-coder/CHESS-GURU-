@@ -704,6 +704,52 @@ function initChessBoard() {
 
 function bindBoardClicks() {
     $('#board').off('click.chessMove').on('click.chessMove', '.square-55d63', handleBoardSquareClick);
+    const root = document.getElementById('board');
+    if (!root.dataset.accessibleSquares) {
+        root.dataset.accessibleSquares = 'true';
+        root.setAttribute('role', 'group');
+        root.setAttribute('aria-label', 'Chessboard. Use arrow keys to navigate and Enter or Space to select a square.');
+        let pending = false;
+        new MutationObserver(() => {
+            if (pending) return;
+            pending = true;
+            requestAnimationFrame(() => { pending = false; updateSquareAccessibility(); });
+        }).observe(root, { childList: true, subtree: true });
+        root.addEventListener('focusin', event => {
+            const square = event.target.closest('.square-55d63');
+            if (!square) return;
+            root.dataset.focusSquare = square.dataset.square;
+            root.querySelectorAll('.square-55d63').forEach(s => { s.tabIndex = s === square ? 0 : -1; });
+        });
+        root.addEventListener('keydown', event => {
+            const square = event.target.closest('.square-55d63');
+            if (!square) return;
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault(); event.stopPropagation(); square.click(); return;
+            }
+            const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 };
+            if (!(event.key in offsets)) return;
+            event.preventDefault(); event.stopPropagation();
+            const squares = [...root.querySelectorAll('.square-55d63')], index = squares.indexOf(square);
+            const next = index + offsets[event.key];
+            if (next < 0 || next >= 64 || (Math.abs(offsets[event.key]) === 1 && Math.floor(index / 8) !== Math.floor(next / 8))) return;
+            squares[next].focus();
+        });
+    }
+    updateSquareAccessibility();
+}
+
+function updateSquareAccessibility() {
+    const root = document.getElementById('board'), names = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+    root.querySelectorAll('.square-55d63').forEach(square => {
+        const piece = square.querySelector('img[data-piece]')?.dataset.piece;
+        const contents = piece ? `${piece[0] === 'w' ? 'White' : 'Black'} ${names[piece[1]]}` : 'empty';
+        square.setAttribute('role', 'button');
+        square.tabIndex = square.dataset.square === (root.dataset.focusSquare || 'e2') ? 0 : -1;
+        square.setAttribute('aria-label', `${square.dataset.square}, ${contents}${square.classList.contains('legal-move') ? ', legal destination' : ''}`);
+        square.setAttribute('aria-pressed', String(square.classList.contains('selected-square')));
+        square.querySelectorAll('img').forEach(img => img.setAttribute('aria-hidden', 'true'));
+    });
 }
 
 async function handleBoardSquareClick(event) {
@@ -749,6 +795,7 @@ function selectBoardSquare(square) {
     legalMoves.forEach(move => {
         document.querySelector(`#board .square-${move.to}`)?.classList.add('legal-move');
     });
+    updateSquareAccessibility();
 }
 
 function clearMoveHints() {
@@ -756,6 +803,7 @@ function clearMoveHints() {
     legalMoves = [];
     document.querySelectorAll('#board .selected-square, #board .legal-move')
         .forEach(square => square.classList.remove('selected-square', 'legal-move'));
+    updateSquareAccessibility();
 }
 
 function handlePlayerMove() {

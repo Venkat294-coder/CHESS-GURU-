@@ -10,6 +10,15 @@ module.exports=async function({a,evaluate,command,until,pause,folder,origin}) {
  await size(390,844);await tap('#board .square-e2');assert.equal(await evaluate(a,'selectedSquare'),'e2');
  await size(430,900);assert.equal(await evaluate(a,"document.querySelectorAll('#board .legal-move').length>0"),true);
  await tap('#board .square-e4');await until(async()=>evaluate(a,'game.history().length>=2'),'touch move and actual bot reply');
+ assert.equal(await evaluate(a,"document.querySelectorAll('#board [role=button][data-square]').length"),64);
+ assert.equal(await evaluate(a,"document.querySelector('#board .square-e4').getAttribute('aria-label')"),'e4, White pawn');
+ await evaluate(a,"document.querySelector('#board .square-g1').focus()");
+ for(const [key,code] of [['Enter',13],['ArrowUp',38],['ArrowUp',38],['ArrowLeft',37],['Enter',13]]){
+  await command('Input.dispatchKeyEvent',{type:'keyDown',key,windowsVirtualKeyCode:code},a);
+  await command('Input.dispatchKeyEvent',{type:'keyUp',key,windowsVirtualKeyCode:code},a);
+ }
+ await until(async()=>evaluate(a,"game.history().length>=4 && game.get('f3')?.type==='n'"),'keyboard knight move and actual bot reply');
+ assert.equal(await evaluate(a,"document.querySelectorAll('#board .square-55d63[tabindex=\"0\"]').length"),1);
  await evaluate(a,"document.getElementById('quit-match-btn').click();document.getElementById('confirm-quit-btn').click()");
  await until(async()=>evaluate(a,'reviewCompleted && gameReview!==null'),'native result',60000);
  for(const [w,h] of [[320,568],[390,844],[768,1024],[1440,900]]){await size(w,h);await shot('result-'+w);assert.equal(await evaluate(a,'document.documentElement.scrollWidth<=innerWidth'),true);}
