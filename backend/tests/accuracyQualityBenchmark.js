@@ -1,63 +1,121 @@
-const fs=require('node:fs'),path=require('node:path'),{Chess}=require('chess.js');
-const {fixtures}=require('./optimizationFixtures');
-const {AnalysisPool,liveSettings}=require('../utils/analysisPool');
-const {NativeAnalysisEngine}=require('../utils/nativeAnalysisEngine');
-const {prepare,buildReview}=require('../utils/stockfishReviewer');
-const {experimentalQuality}=require('../utils/experimentalQuality');
-function san(name,moves,initialFen){const g=new Chess(initialFen),history=moves.split(' ').map(s=>{const before=g.fen(),m=g.move(s);return {before,after:g.fen(),san:m.san,color:m.color,uci:m.from+m.to+(m.promotion||'')};});return {name,history,initialFen:g.header?history[0].before:initialFen};}
-const cases=[{name:'Beginner proxy: random legal play with repeated losses',history:fixtures[0].history.slice(0,64)},
-  san('Intermediate proxy: coherent club opening (constructed)','e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Nb8 d4 Nbd7'),
-  {...fixtures[1],name:'Advanced human tactical play: Opera Game'},
-  san('Missed mate in one (constructed)','Qe7 Kg8','7k/5Q2/6K1/8/8/8/8/8 w - - 0 1'),
-  {name:'Prolonged losing-position continuation (constructed start)',history:fixtures[0].history.slice(40,64),initialFen:fixtures[0].history[40].before},
-  san('Already queen down: repeated further material losses (constructed)','Nf3 e5 Ng5 Qxg5 Nc3 a6 Nb5 axb5 d3 d5 e4 Qxg2','rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1')];
-for(const rated of require('./ratedQualityFixtures.json')) cases.push({...san(rated.name,rated.sans),sample:rated});
-const folder=path.resolve(__dirname,'../../.qa/accuracy-quality');fs.mkdirSync(folder,{recursive:true});
-const output=path.resolve(__dirname,'../accuracy-quality-benchmarks.json');
-async function evaluate(prepared,nodes){const settings=liveSettings({ANALYSIS_NODES:String(nodes),ANALYSIS_TIMEOUT_MS:'120000'}),pool=new AnalysisPool({settings,workers:4,engineFactory:()=>new NativeAnalysisEngine(settings)});
-  const {createHash}=require('node:crypto');
-  const binary=fs.readFileSync(process.env.STOCKFISH_ANALYSIS_PATH||path.resolve(__dirname,'../engines/stockfish/stockfish.exe'));
-  const key=createHash('sha256').update(binary).update(JSON.stringify([prepared.initialFen,prepared.history.map(m=>m.uci),settings])).digest('hex');
-  const cacheFile=path.join(folder,`positions-${key}.json`),completed=fs.existsSync(cacheFile)?JSON.parse(fs.readFileSync(cacheFile)):[];
-  const resumedPositions=completed.filter(Boolean).length;
-  try{const t=performance.now();await pool.warm();const startupMs=performance.now()-t,start=performance.now();
-    const evaluations=await Promise.all(prepared.positions.map((p,i)=>p.terminal||completed[i]||pool.run({initialFen:prepared.initialFen,fen:p.fen,moves:prepared.history.slice(0,i).map(m=>m.uci)}).then(value=>{
-      completed[i]=value;fs.writeFileSync(cacheFile+'.tmp',JSON.stringify(completed));fs.renameSync(cacheFile+'.tmp',cacheFile);return value;
-    }).catch(error=>{
-      if(error.message!=='Analysis engine closed.')fs.appendFileSync(path.join(folder,'failures.jsonl'),JSON.stringify({nodes,index:i,fen:p.fen,error:error.message})+'\n');throw error;})));
-    return {report:buildReview(prepared,evaluations,settings,pool.version),startupMs,analysisMs:performance.now()-start,searches:pool.metrics.searches,resumedPositions};
-  }finally{pool.close();}}
-(async()=>{
- const results=fs.existsSync(output)?JSON.parse(fs.readFileSync(output)):{method:'One fresh clear-hash four-worker trial per budget/case. Skill-level proxies are not Elo-calibrated human cohorts. Finite 3.2M reference, not ground truth.',cases:[]};
- for(let n=0;n<cases.length;n++){
-  const c=cases[n],prepared=prepare(c.history,c.initialFen);console.log('COMPARE',c.name);
-  if(results.cases.some(r=>r.name===c.name))continue;
-  const file=path.join(folder,`case-${n}.json`),cached=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):null;
-  const standard=cached?.standard||await evaluate(prepared,800000),reference=cached?.reference||await evaluate(prepared,3200000);
-  fs.writeFileSync(file,JSON.stringify({fixture:c,standard,reference},null,2));
-  const diagnostic=experimentalQuality(reference.report),verified=new Map();
-  const verificationErrors=[];
-  const pool=new AnalysisPool({settings:liveSettings({}),workers:1});
-  try{
-   const rank=m=>(m.missedMateInOne||m.missedMate?100000:0)+(reference.report.moves[m.index].accuracy>=99?50000:0)+(m.cpLoss||0);
-   const candidates=diagnostic.moves.filter(m=>m.cpLoss>=200||m.missedMate||m.missedMateInOne||m.allowedMate).sort((a,b)=>rank(b)-rank(a)).slice(0,6);
-   for(const m of candidates){const i=m.index,before=reference.report.evaluations[i],move=c.history[i];if(!before.bestMove||before.bestMove===move.uci)continue;
-    const context={initialFen:prepared.initialFen,fen:prepared.positions[i].fen,moves:prepared.history.slice(0,i).map(m=>m.uci)};
-    console.log('VERIFY',c.name,i,before.bestMove,move.uci);
-    try{const best=await pool.run(context,{critical:true,searchMove:before.bestMove}),played=await pool.run(context,{critical:true,searchMove:move.uci});verified.set(i,{best,played});}
-    catch(error){verificationErrors.push({index:i,candidateBest:before.bestMove,played:move.uci,error:error.message});}
-   }
+﻿const fs = require('node:fs');
+const path = require('node:path');
+const {execFileSync} = require('node:child_process');
+const {monitorEventLoopDelay} = require('node:perf_hooks');
+const {corpus,history} = require('./accuracyRegressionCorpus');
+const {AnalysisPool,liveSettings} = require('../utils/analysisPool');
+const {LiveAnalysisService} = require('../utils/liveAnalysisService');
+const {analysisIdentity} = require('../utils/engineIdentity');
+const {prepare,buildReview} = require('../utils/stockfishReviewer');
+const Guru = require('../../frontend/chess/guru-engine')(require('chess.js').Chess);
+const folder=path.resolve(__dirname,'../../.qa/momentic');fs.mkdirSync(folder,{recursive:true});
+const standardNodes=Number(process.env.BENCHMARK_STANDARD_NODES || 800000),referenceNodes=Number(process.env.BENCHMARK_REFERENCE_NODES || standardNodes*4);
+const cases=[...corpus];
+if(process.env.ACCURACY_DATASET) {
+  const data=JSON.parse(fs.readFileSync(path.resolve(process.env.ACCURACY_DATASET),'utf8'));
+  if(!data.license || !data.source || !Array.isArray(data.games)) throw Error('External datasets require license, source and games metadata.');
+  for(const g of data.games) cases.push({name:g.name,initialFen:g.initialFen,history:history(g.sans,g.initialFen),external:true});
+}
+function statistics(values) {
+  const sorted=[...values].sort((a,b)=>a-b),absolute=values.map(Math.abs).sort((a,b)=>a-b);
+  const at=(a,q)=>a.length?a[Math.min(a.length-1,Math.ceil(q*a.length)-1)]:null;
+  return {samples:values.length,meanAbsolute:values.length?absolute.reduce((a,b)=>a+b,0)/values.length:null,
+    medianAbsolute:at(absolute,.5),p95Absolute:at(absolute,.95),maximumAbsolute:absolute.at(-1)??null,
+    signedBias:values.length?values.reduce((a,b)=>a+b,0)/values.length:null,minimum:sorted[0]??null,maximum:sorted.at(-1)??null};
+}
+function resources(pool) {
+  if(process.platform!=='win32') return {available:false};
+  const ids=pool.slots.map(s=>s.engine?.child?.pid).filter(Boolean);
+  if(!ids.length)return {available:false};
+  try {
+    const output=execFileSync('powershell.exe',['-NoProfile','-Command',`Get-Process -Id ${ids.join(',')} | Select-Object Id,@{n='cpuMs';e={$_.TotalProcessorTime.TotalMilliseconds}},WorkingSet64 | ConvertTo-Json -Compress`],{windowsHide:true,encoding:'utf8',timeout:10000});
+    const raw=JSON.parse(output),workers=Array.isArray(raw)?raw:[raw];
+    return {available:true,cpuMs:workers.reduce((n,p)=>n+p.cpuMs,0),workingSetBytes:workers.reduce((n,p)=>n+p.WorkingSet64,0),workers};
+  }catch{return {available:false};}
+}
+async function batch(nodes,mode) {
+  const settings=liveSettings({ANALYSIS_NODES:String(nodes),ANALYSIS_TIMEOUT_MS:'60000'}),pool=new AnalysisPool({settings});
+  const identity=analysisIdentity(settings,pool.slots.length,{positionCache:false,retainHash:settings.retainHash,mode});
+  const records=[];
+  try {
+    const startup=performance.now();await pool.warm();const startupMs=performance.now()-startup;
+    for(const c of cases) {
+      const prepared=prepare(c.history,c.initialFen),t=performance.now();
+      const evaluations=await Promise.all(prepared.positions.map((p,i)=>p.terminal||pool.run({initialFen:prepared.initialFen,fen:p.fen,moves:prepared.history.slice(0,i).map(m=>m.uci)})));
+      const elapsedMs=performance.now()-t,report=buildReview(prepared,evaluations,settings,pool.version);
+      const cacheIdentity={initialFen:prepared.initialFen,moves:prepared.history.map(m=>m.uci),...identity};
+      records.push({name:c.name,elapsedMs,cacheIdentity,report});
+      console.log(mode,c.name,Math.round(elapsedMs)+'ms');
+    }
+    return {identity,startupMs,records,resourceSnapshot:resources(pool)};
   }finally{pool.close();}
-  const experimental=experimentalQuality(reference.report,verified),a=standard.report,b=reference.report;
-  const record={name:c.name,plies:c.history.length,verificationErrors,standardMs:standard.analysisMs,referenceMs:reference.analysisMs,
-   standardAccuracy:[a.whiteAccuracy,a.blackAccuracy],referenceAccuracy:[b.whiteAccuracy,b.blackAccuracy],
-   whiteDelta:a.whiteAccuracy-b.whiteAccuracy,blackDelta:a.blackAccuracy-b.blackAccuracy,
-   classificationAgreement:a.moves.filter((m,i)=>m.classification===b.moves[i].classification).length/a.moves.length,
-   significantDisagreements:a.moves.filter((m,i)=>m.classification!==b.moves[i].classification&&[m.classification,b.moves[i].classification].some(c=>['Mistake','Blunder'].includes(c))).length,
-   saturationLosses:diagnostic.moves.filter((m,i)=>m.cpLoss>=200&&b.moves[i].accuracy>=99).length,
-   apparentImprovements:diagnostic.moves.filter(m=>m.rawDeltaCp!==null&&m.rawDeltaCp < -100).length,experimental:experimental.summary,
-   standardSearches:standard.searches,referenceSearches:reference.searches};
-  fs.writeFileSync(path.join(folder,`case-${n}.json`),JSON.stringify({fixture:c,standard,reference,experimental},null,2));
-  results.cases.push(record);fs.writeFileSync(output,JSON.stringify(results,null,2));console.log(JSON.stringify(record));
- }
-})().catch(e=>{console.error(e);process.exitCode=1});
+}
+async function latency() {
+  const settings=liveSettings({ANALYSIS_NODES:String(standardNodes),ANALYSIS_TIMEOUT_MS:'60000'}),pool=new AnalysisPool({settings}),service=new LiveAnalysisService({settings,pool});
+  const short=cases.find(c=>c.name==='Resignation preserves partial history'),other=cases.find(c=>c.name==='Timeout preserves partial history');
+  const lag=monitorEventLoopDelay({resolution:10});
+  try {
+    const t=performance.now();await service.request(short.history,{initialFen:short.initialFen});const coldMs=performance.now()-t;
+    const w=performance.now();await service.request(short.history,{initialFen:short.initialFen});const warmMs=performance.now()-w;
+    const before=resources(pool);lag.enable();const c=performance.now();
+    await Promise.all([service.request(short.history),service.request(other.history)]);const concurrentMs=performance.now()-c;lag.disable();const after=resources(pool);
+    return {coldMs,warmMs,concurrentMs,eventLoopP99Ms:lag.percentile(99)/1e6,before,after,
+      childCpuMs:before.available&&after.available?after.cpuMs-before.cpuMs:null,
+      memory:'Sum of worker working sets at the sampled instants; not a peak or unique physical memory measurement.',
+      requests:'Two independent review sessions, one already cached; subscriber isolation is covered separately by regression tests.'};
+  }finally{service.close();}
+}
+async function refinement(standard) {
+  const settings=liveSettings({ANALYSIS_NODES:String(standardNodes),ANALYSIS_TIMEOUT_MS:'60000'}),pool=new AnalysisPool({settings,workers:1});
+  const candidates=standard.records.flatMap(record=>record.report.moves.map((move,index)=>({record,move,index})))
+    .filter(c=>c.move.bestMove && c.move.bestMove!==c.move.uci)
+    .sort((a,b)=>{const priority=c=>(c.move.analysis.before.score.type==='cp' && c.move.evalBefore<=-800?10000:0)+Math.abs(c.move.evalBefore);return priority(b)-priority(a);}).slice(0,2);
+  const results=[];
+  try {
+    await pool.warm();
+    for(const {record,move,index} of candidates) {
+      const context={initialFen:record.report.initialFen,fen:move.before,moves:record.report.moves.slice(0,index).map(m=>m.uci)},start=performance.now();
+      const best=await pool.run(context,{critical:true,searchMove:move.bestMove});
+      const played=await pool.run(context,{critical:true,searchMove:move.uci});
+      results.push({name:record.name,index,elapsedMs:performance.now()-start,best,played});
+    }
+    return {enabledByDefault:false,maximumMovesPerGame:2,results,
+      conclusion:'Resource-bounded experiment only. These finite same-root comparisons do not validate a new scoring model or justify enabling background refinement by default.'};
+  }finally{pool.close();}
+}
+(async()=>{
+  const standard=await batch(standardNodes,'standard'),reference=await batch(referenceNodes,'finite-reference');
+  const perMove=[],perGame=[],confusion={},recommended={agree:0,total:0},warnings={};
+  for(let i=0;i<cases.length;i++) {
+    const a=standard.records[i].report,b=reference.records[i].report;
+    for(const color of ['white','black']) if(Number.isFinite(a[color+'Accuracy'])&&Number.isFinite(b[color+'Accuracy'])) perGame.push({name:cases[i].name,color,difference:a[color+'Accuracy']-b[color+'Accuracy']});
+    for(let j=0;j<a.moves.length;j++) {
+      const x=a.moves[j],y=b.moves[j],key=x.classification+' -> '+y.classification;
+      confusion[key]=(confusion[key]||0)+1;
+      if(x.bestMove&&y.bestMove){recommended.total++;if(x.bestMove===y.bestMove)recommended.agree++;}
+      perMove.push({name:cases[i].name,index:j,accuracyDifference:x.accuracy-y.accuracy,standard:x.classification,reference:y.classification,recommendedAgreement:x.bestMove===y.bestMove});
+    }
+    const label=cases[i].tactical;
+    if(label) {
+      const kinds=Guru.facts(a.moves[0]).map(f=>f.kind);
+      for(const [kind,field] of [['missed-mate','missedMate'],['faster-mate','fasterMate']]) {
+        if(typeof label[field]!=='boolean')continue;
+        const counts=warnings[kind]||={tp:0,fp:0,tn:0,fn:0};
+        counts[kinds.includes(kind)?label[field]?'tp':'fp':label[field]?'fn':'tn']++;
+      }
+    }
+  }
+  for(const values of Object.values(warnings)) {
+    values.precision=values.tp+values.fp?values.tp/(values.tp+values.fp):null;
+    values.recall=values.tp+values.fn?values.tp/(values.tp+values.fn):null;
+  }
+  const result={method:'Constructed deterministic smoke corpus. Agreement with a deeper finite search is not absolute correctness. No thresholds are fitted.',
+    productionStrength:standardNodes===800000&&referenceNodes===3200000,externalDatasetIncluded:Boolean(process.env.ACCURACY_DATASET),
+    standard,reference,recommendedMoveAgreement:{...recommended,ratio:recommended.total?recommended.agree/recommended.total:null},
+    categoryAgreement:perMove.filter(m=>m.standard===m.reference).length/perMove.length,confusion,
+    perMoveDifferences:statistics(perMove.map(m=>m.accuracyDifference)),perGameDifferences:statistics(perGame.map(m=>m.difference)),
+    perMove,perGame,tacticalWarnings:warnings,latency:await latency(),refinement:await refinement(standard),
+    limitations:['Smoke corpus is deliberately small and is not a held-out rated cohort.','Material-line and opportunity-line feedback has no independent annotated precision/recall dataset.','Browser end-to-end paint latency is measured by the separate browser suite.']};
+  fs.writeFileSync(path.join(folder,'accuracy-quality-benchmark.json'),JSON.stringify(result,null,2));
+  console.log(JSON.stringify({productionStrength:result.productionStrength,recommendedMoveAgreement:result.recommendedMoveAgreement,categoryAgreement:result.categoryAgreement,perMove:result.perMoveDifferences,perGame:result.perGameDifferences,tacticalWarnings:warnings,latency:result.latency},null,2));
+})().catch(error=>{console.error(error);process.exitCode=1;});

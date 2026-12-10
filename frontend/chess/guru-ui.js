@@ -5,8 +5,14 @@ window.GuruUI = (() => {
     const selected = () => reviewFocusIndex === null ? null : gameReview?.moves[reviewFocusIndex];
     function reset() {
         generation++; state = null;
-        document.querySelectorAll('#board .selected-square, #board .legal-move').forEach(s => s.classList.remove('selected-square','legal-move'));
+        clearSelection();
         el('replay').hidden = true; el('practice').hidden = true;
+    }
+    function clearSelection() {
+        if (state) state.selected = null;
+        clearMoveHints();
+        el('promotion-label').hidden = true;
+        el('promotion').value = 'q';
     }
     function evaluation(score, color, terminal) {
         if (terminal === 'checkmate') return 'Checkmate';
@@ -26,7 +32,7 @@ window.GuruUI = (() => {
         }
         let info = cache.get(m);
         if (!info) {
-            try { info = ChessGuru.explain(m); } catch (_) { info = { text:'This position could not be validated. The original review remains available.', frames:[] }; }
+            try { info = ChessGuru.explain(m,{initialFen:gameReview.initialFen,history:gameReview.moves.slice(0,reviewFocusIndex).map(move=>move.uci)}); } catch (_) { info = { text:'This position could not be validated. The original review remains available.', frames:[] }; }
             cache.set(m,info);
         }
         el('insight').style.setProperty('--guru-accent', m.badgeColor || '#e6bb63');
@@ -37,13 +43,14 @@ window.GuruUI = (() => {
         el('before').textContent = evaluation(m.evaluation?.before,m.color,m.analysis?.before?.terminal);
         el('after').textContent = evaluation(m.evaluation?.after,m.color,m.analysis?.after?.terminal);
         el('recommendation').hidden = info.frames.length < 2;
-        el('alternative').textContent = `${m.bestMoveSan === m.san ? 'You found the engine recommendation' : 'Explore '+(m.bestMoveSan || 'the recommendation')}. ${Math.max(0,info.frames.length-1)} legal cached continuation move(s) available.`;
+        el('alternative').textContent = m.equivalentCheckmate && !m.exactEnginePick ? 'Your move is a verified checkmate. The engine picked a different, equally terminal checkmate.' : `${m.bestMoveSan === m.san ? 'You found the engine recommendation' : 'Explore '+(m.bestMoveSan || 'the recommendation')}. ${Math.max(0,info.frames.length-1)} legal cached continuation move(s) available.`;
         el('show').textContent = m.bestMoveSan === m.san ? 'Explore Best Continuation' : 'Show Better Move';
         el('try').hidden = !['Inaccuracy','Mistake','Blunder'].includes(m.classification) || info.frames.length < 2;
     }
     function display() {
         if (!state) return;
         board.position(state.game ? state.game.fen() : state.frames[state.step].fen, false);
+        updateSquareAccessibility();
         renderReviewMarks();
         el('pv-prev').disabled = state.mode === 'practice' || state.step === 0;
         el('pv-next').disabled = state.mode === 'practice' || state.step >= state.frames.length-1;
@@ -75,9 +82,9 @@ window.GuruUI = (() => {
             const uci = state.selected+square+promotion;
             if (!ChessGuru.play(state.game,uci)) return true;
             const exercise = state, token = generation;
-            exercise.selected = null; exercise.busy = true; exercise.hint = false; display();
+            clearSelection(); exercise.busy = true; exercise.hint = false; display();
             el('feedback').textContent = 'Checking your move against the cached recommendation…';
-            socket.timeout(45000).emit('chess:guru-practice', { reviewId:activeReviewRequestId,index:exercise.index,uci }, (error,result) => {
+            socket.timeout(45000).emit('chess:guru-practice', { reviewId:reviewReportIds[gameReview.reviewMode || 'standard'] || activeReviewRequestId,index:exercise.index,uci }, (error,result) => {
                 if (generation !== token || state !== exercise) return;
                 if (error || !result?.success) el('feedback').textContent = result?.message || 'Verification unavailable. Reset and try again; no result has been assumed.';
                 else el('feedback').textContent = result.accepted ? result.method==='same-root-comparison' ? `Good alternative: within ${(result.toleranceCp/100).toFixed(2)} pawns of the same-root recommendation at ${result.nodes.toLocaleString()} nodes.${result.uncertain ? ' Search uncertainty remains.' : ''}` : 'You found a verified solution. Well done!' : 'The equal-budget comparison favours another move. Reset the exercise or use the hint.';
@@ -85,14 +92,15 @@ window.GuruUI = (() => {
             });
             return true;
         }
+        clearSelection();
         if (piece?.color === state.game.turn()) {
             state.selected = square;
-            document.querySelectorAll('#board .selected-square, #board .legal-move').forEach(s=>s.classList.remove('selected-square','legal-move'));
             target.classList.add('selected-square');
             const legal = state.game.moves({square,verbose:true});
             legal.forEach(m=>document.querySelector('#board .square-'+m.to)?.classList.add('legal-move'));
             el('promotion-label').hidden = !legal.some(m=>m.promotion);
         }
+        updateSquareAccessibility();
         return true;
     }
     el('show').addEventListener('click',()=>begin('line'));
@@ -106,6 +114,7 @@ window.GuruUI = (() => {
         if (state?.mode !== 'practice' || !state.selected) return;
         document.querySelector('#board .square-'+state.selected)?.classList.add('selected-square');
         state.game.moves({square:state.selected,verbose:true}).forEach(m=>document.querySelector('#board .square-'+m.to)?.classList.add('legal-move'));
+        updateSquareAccessibility();
     }
     return { reset, update, handleSquare, restoreHighlights, get state() { return state; } };
 })();

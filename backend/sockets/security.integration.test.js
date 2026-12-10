@@ -10,7 +10,11 @@ for(const target of ['/backend/server.js','/.env','/.git/config','/%2e%2e/backen
 const html=await fetch(origin+'/chess/index.html');assert.match(html.headers.get('content-security-policy'),/script-src 'self'/);assert.equal(html.headers.get('x-frame-options'),'DENY');assert.ok(!(await html.text()).includes('onclick='));
 const malformed=await fetch(origin+'/%E0%A4%A');assert.ok([400,404].includes(malformed.status));assert.ok(!(await malformed.text()).includes('URIError'));
 for(const asset of ['/vendor/jquery-3.7.1.min.js','/vendor/chess-0.10.3.min.js','/socket.io/socket.io.min.js'])assert.equal((await fetch(origin+asset)).status,200);
-const a=await client(origin),b=await client(origin),outsider=await client(origin);clients=[a,b,outsider];const created=await a.ack('create-room');assert.equal(created.success,true);assert.match(created.roomCode,/^[A-Z][A-Z0-9]{9}$/);const code=created.roomCode;
+const a=await client(origin),b=await client(origin),outsider=await client(origin);clients=[a,b,outsider];
+const cancelFen='rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+a.emit('request-robot-move',{requestId:'cancel-check',fen:cancelFen});a.emit('cancel-robot-move',{requestId:'cancel-check'});await pause(500);
+assert.ok(!a.events.some(e=>['robot-move','robot-move-error'].includes(e[0])&&e[1].requestId==='cancel-check'),'cancelled search must not emit a fallback');
+const created=await a.ack('create-room');assert.equal(created.success,true);assert.match(created.roomCode,/^[A-Z][A-Z0-9]{9}$/);const code=created.roomCode;
 await pause(1050);assert.equal((await a.ack('create-room')).success,false);
 assert.equal((await b.ack('join-room',{roomCode:code})).success,true);assert.equal((await outsider.ack('join-room',{roomCode:code})).success,false);
 a.emit('start-room-match',{roomCode:code});await pause(300);

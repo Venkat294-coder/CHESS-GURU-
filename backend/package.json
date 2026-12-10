@@ -14,7 +14,8 @@
     "benchmark:analysis": "node tests/benchmarkAnalysis.js",
     "benchmark:optimization": "node tests/optimizationBenchmark.js",
     "benchmark:browser": "node tests/optimization.browser.js",
-    "benchmark:accuracy-quality": "node tests/accuracyQualityBenchmark.js"
+    "benchmark:accuracy-quality": "node tests/accuracyQualityBenchmark.js",
+    "test:momentic": "node tests/momentic.browser.js"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

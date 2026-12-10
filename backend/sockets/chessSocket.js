@@ -10,13 +10,17 @@ function getVerifiedRoomHistory(room) {
 
 function registerChessSocket(socket, { allowSocketEvent, rooms, reviewService }) {
   let active = null;
-  let completed = null, practice = null;
+  let practice = null;
+  let retainedRoom = null, completedIdentity = null;
+  const completedReviews = new Map();
+  const authorized = (code, room) => Boolean(room?.ended && [room.hostId,room.guestId].includes(socket.id) &&
+    (rooms.get(code) === room || (retainedRoom?.code === code && retainedRoom.room === room)));
   let local = null;
   const releaseLocal = () => { if (local) reviewService.dispose(local.session); local = null; };
   const cancel = () => { active?.controller.abort(); active = null; };
   const inActiveRoom = () => [...rooms.values()].some(room => room.started && !room.ended && [room.hostId, room.guestId].includes(socket.id));
   socket.on('chess:cancel-review', payload => { if (payload?.requestId === active?.requestId) cancel(); });
-  socket.on('disconnect', () => { cancel(); practice?.abort(); completed = null; releaseLocal(); });
+  socket.on('disconnect', () => { cancel(); practice?.abort(); completedReviews.clear(); retainedRoom = null; releaseLocal(); });
   socket.on('chess:track-game', (payload, acknowledge) => {
     if (inActiveRoom() || !allowSocketEvent(socket, 'chess:track-game', 30)) return;
     try {
@@ -41,15 +45,17 @@ function registerChessSocket(socket, { allowSocketEvent, rooms, reviewService })
     let session;
     let initialFen = payload?.initialFen || DEFAULT_POSITION;
     if (roomCode) {
-      const room = rooms.get(roomCode);
-      if (!room || ![room.hostId, room.guestId].includes(socket.id) || !room.started || !room.ended) {
+      const room = rooms.get(roomCode) || (retainedRoom?.code === roomCode ? retainedRoom.room : null);
+      if (!authorized(roomCode,room) || !room.started) {
         return sendError('This room does not have a completed game to review.');
       }
       // Room analysis always uses the authoritative server history, including a rejected or delayed client move.
       authorizedRoom=room;
       history = getVerifiedRoomHistory(room);
       initialFen = room.initialFen || DEFAULT_POSITION;
-      try { if (reviewService.createSession) room.analysisSession ||= reviewService.createSession(initialFen); }
+      try {
+        if (reviewService.createSession && (!room.analysisSession || room.analysisSession.disposed)) room.analysisSession = reviewService.createSession(initialFen);
+      }
       catch (error) { return sendError(publicError(error)); }
       session = room.analysisSession;
     } else {
@@ -60,13 +66,18 @@ function registerChessSocket(socket, { allowSocketEvent, rooms, reviewService })
       if (local && local.id === payload.gameId) session = local.session;
       else { try { history = validateHistory(history, initialFen); } catch (error) { return sendError(publicError(error)); } }
     }
-    cancel(); practice?.abort(); completed = null;
+    if (!Array.isArray(history) || history.length > 1000 || history.some(move => !move || typeof move.uci !== 'string')) return sendError('Invalid game history.');
+    const identity = JSON.stringify([roomCode,initialFen,history.map(m=>m.uci)]);
+    if (identity !== completedIdentity) { completedReviews.clear(); completedIdentity = identity; }
+    cancel(); practice?.abort();
     const request = { requestId, controller: new AbortController() }; active = request;
     respond({ success: true, accepted: true });
     try {
-      const review = await reviewService.request(history, { initialFen, signal: request.controller.signal, session, mode: payload?.mode || 'standard' });
-      if (active === request && !inActiveRoom() && (!roomCode || (rooms.get(roomCode)===authorizedRoom && authorizedRoom.ended && [authorizedRoom.hostId,authorizedRoom.guestId].includes(socket.id)))) {
-        completed = { requestId, review, roomCode };
+      const review = await reviewService.request(history, { initialFen, signal: request.controller.signal, session, mode: payload?.mode || 'standard',
+        onProgress: progress => { if (active === request) socket.emit('chess:review-progress', {requestId,...progress}); } });
+      if (active === request && !inActiveRoom() && (!roomCode || authorized(roomCode,authorizedRoom))) {
+        completedReviews.set(requestId,{ requestId, review, roomCode, room:authorizedRoom });
+        if (completedReviews.size > 4) completedReviews.delete(completedReviews.keys().next().value);
         socket.emit('chess:review-ready', { requestId, review });
       }
     } catch (error) {
@@ -75,23 +86,24 @@ function registerChessSocket(socket, { allowSocketEvent, rooms, reviewService })
   });
   socket.on('chess:guru-practice', async (payload, acknowledge) => {
     const reply = result => { if (typeof acknowledge === 'function') acknowledge(result); };
-    const record = completed;
+    const record = completedReviews.get(payload?.reviewId);
     if (!record || payload?.reviewId !== record.requestId || inActiveRoom()) return reply({ success:false, message:'Practice is only available for your completed review.' });
     if (!allowSocketEvent(socket, 'chess:guru-practice', 750) || practice) return reply({ success:false, message:'Please wait for the current practice check.' });
     if (record.roomCode) {
-      const room = rooms.get(record.roomCode);
-      if (!room?.ended || ![room.hostId,room.guestId].includes(socket.id)) return reply({ success:false, message:'This completed room is unavailable.' });
+      if (!authorized(record.roomCode,record.room)) return reply({ success:false, message:'This completed room is unavailable.' });
     }
     const controller = new AbortController(); practice = controller;
     try {
       const { verifyPractice } = require('../utils/guruPractice');
       const result = await verifyPractice(reviewService, record.review, payload.index, payload.uci, controller.signal);
-      if (!controller.signal.aborted && completed === record && !inActiveRoom() && (!record.roomCode || (rooms.get(record.roomCode)?.ended && [rooms.get(record.roomCode)?.hostId,rooms.get(record.roomCode)?.guestId].includes(socket.id)))) reply({ success:true, ...result });
+      if (!controller.signal.aborted && completedReviews.get(record.requestId) === record && !inActiveRoom() && (!record.roomCode || authorized(record.roomCode,record.room))) reply({ success:true, ...result });
       else reply({ success:false, message:'Practice check cancelled.' });
     } catch (error) { reply({ success:false, message:publicError(error) }); }
     finally { if (practice === controller) practice = null; }
   });
-  return () => { cancel(); practice?.abort(); completed = null; releaseLocal(); };
+  const cleanup = () => { cancel(); practice?.abort(); completedReviews.clear(); retainedRoom = null; releaseLocal(); };
+  cleanup.retainRoom = (code, room) => { if (authorized(code,room)) retainedRoom = {code,room}; };
+  return cleanup;
 }
 
 module.exports = registerChessSocket;

@@ -31,6 +31,8 @@ let backendEngineReady = false;
 let pendingRobotRequestId = null;
 let robotRequestSequence = 0;
 let robotRequestTimeout = null;
+let robotReplyTimeout = null;
+let robotReplyGeneration = 0;
 let copyRoomCodeTimeout = null;
 let quitConfirmOpen = false;
 let pausedClockColor = null;
@@ -43,6 +45,8 @@ let reviewGeneration = 0;
 let activeReviewRequestId = null;
 let reviewCompleted = false;
 let pendingReviewMode = 'standard';
+let reviewReports = { standard: null, deep: null };
+let reviewReportIds = { standard: null, deep: null };
 let reviewStep = 0;
 let reviewFocusIndex = null;
 const REVIEW_CATEGORIES = ['Best', 'Excellent', 'Good', 'Inaccuracy', 'Mistake', 'Blunder'];
@@ -249,6 +253,8 @@ socket.on('disconnect', () => {
         currentRoomCode = '';
         onlineColor = null;
         gameMode = '';
+        clearRoomLobby();
+        dismissQuitConfirmation();
         document.getElementById('room-status').textContent =
             'Connection lost. Reconnect and create or join a room again.';
         showScreen('custom-screen');
@@ -275,20 +281,21 @@ socket.io.on('reconnect_failed', () => {
     }
 });
 
-socket.on('robot-move', response => {
-    if (!response || response.requestId !== pendingRobotRequestId) return;
-    if (quitConfirmOpen) {
-        pausedRobotResponse = response;
-        return;
-    }
+function scheduleRobotReply(response, delay) {
+    const position = game.fen(), currentGame = game, generation = robotReplyGeneration;
     clearPendingRobotRequest();
-    window.setTimeout(() => {
-        if (quitConfirmOpen) {
-            pausedRobotResponse = response;
-            return;
-        }
+    robotReplyTimeout = window.setTimeout(() => {
+        robotReplyTimeout = null;
+        if (generation !== robotReplyGeneration || game !== currentGame || game.fen() !== position ||
+            gameMode !== 'robot' || !matchStarted || gameEndHandled) return;
+        if (quitConfirmOpen) { pausedRobotResponse = response; return; }
         handleBestMove(response.bestMove);
-    }, 1000 + Math.random() * 500);
+    }, delay);
+}
+socket.on('robot-move', response => {
+    if (!response || response.requestId !== pendingRobotRequestId || gameEndHandled) return;
+    if (quitConfirmOpen) { pausedRobotResponse = response; return; }
+    scheduleRobotReply(response, 1000 + Math.random() * 500);
 });
 
 socket.on('chess:clock', payload => {
@@ -333,14 +340,15 @@ socket.on('room-match-start', payload => {
 });
 
 socket.on('room-closed', payload => {
-    if (gameMode !== 'online') return;
-    if (gameEndHandled) {
-        currentRoomCode = '';
-        return;
-    }
+    if (gameMode !== 'online' || (payload?.roomCode && payload.roomCode !== currentRoomCode)) return;
+    clearRoomLobby();
+    if (gameEndHandled) { currentRoomCode = ''; return; }
     stopClock();
     matchStarted = false;
     currentRoomCode = '';
+    onlineColor = null;
+    gameMode = '';
+    dismissQuitConfirmation();
     document.getElementById('room-status').textContent = payload?.message || 'The room was closed.';
     showScreen('custom-screen');
 });
@@ -358,6 +366,11 @@ socket.on('room-match-ended', payload => {
 
 socket.on('chess:room-game-ended', payload => {
     if (gameMode !== 'online' || payload?.roomCode !== currentRoomCode || gameEndHandled) return;
+    const finalMove = queuedOpponentMove;
+    queuedOpponentMove = null;
+    quitConfirmOpen = false;
+    if (finalMove) applyOpponentMove(finalMove);
+    if (gameEndHandled) return;
     stopClock();
     matchStarted = false;
     document.getElementById('game-status').textContent = payload.reason || 'Game over';
@@ -365,7 +378,7 @@ socket.on('chess:room-game-ended', payload => {
 });
 
 socket.on('opponent-move', moveData => {
-    if (gameMode !== 'online' || !matchStarted || !moveData) return;
+    if (gameMode !== 'online' || !matchStarted || gameEndHandled || !moveData) return;
     if (quitConfirmOpen) {
         queuedOpponentMove = moveData;
         return;
@@ -387,7 +400,7 @@ socket.on('move-rejected', payload => {
 });
 
 function applyOpponentMove(moveData) {
-    if (!board) return;
+    if (!board || gameEndHandled || !matchStarted) return;
     let move = null;
     try {
         move = game.move(moveData);
@@ -413,7 +426,7 @@ socket.on('robot-move-error', response => {
 });
 
 function renderRoomLobby(lobby) {
-    if (gameMode !== 'online' || !lobby || (currentRoomCode && lobby.roomCode !== currentRoomCode)) return;
+    if (gameMode !== 'online' || !currentRoomCode || !lobby || lobby.roomCode !== currentRoomCode) return;
     currentRoomCode = lobby.roomCode;
     document.getElementById('room-lobby-panel').classList.remove('hidden');
     document.getElementById('room-code-display').textContent = lobby.roomCode;
@@ -491,6 +504,7 @@ document.getElementById('start-match-btn').addEventListener('click', () => {
 });
 
 document.getElementById('quit-match-btn').addEventListener('click', () => {
+    if (gameEndHandled) { returnToModeSelection(); return; }
     if (quitConfirmOpen) return;
     quitConfirmOpen = true;
     pausedClockColor = activeClockColor;
@@ -511,6 +525,7 @@ document.getElementById('quit-match-btn').addEventListener('click', () => {
 });
 
 document.getElementById('cancel-quit-btn').addEventListener('click', () => {
+    if (!quitConfirmOpen || gameEndHandled) return;
     document.getElementById('quit-confirm-overlay').hidden = true;
     quitConfirmOpen = false;
     const hadQueuedOpponentMove = Boolean(queuedOpponentMove);
@@ -525,8 +540,7 @@ document.getElementById('cancel-quit-btn').addEventListener('click', () => {
     if (pausedRobotResponse) {
         const response = pausedRobotResponse;
         pausedRobotResponse = null;
-        clearPendingRobotRequest();
-        window.setTimeout(() => handleBestMove(response.bestMove), 500);
+        scheduleRobotReply(response, 500);
     }
     if (pendingRobotFallbackReason) {
         const reason = pendingRobotFallbackReason;
@@ -536,6 +550,7 @@ document.getElementById('cancel-quit-btn').addEventListener('click', () => {
 });
 
 document.getElementById('confirm-quit-btn').addEventListener('click', () => {
+    if (!quitConfirmOpen || gameEndHandled) return;
     if (matchStarted) {
         const resigningColor = gameMode === 'online' ? onlineColor : 'w';
         if (gameMode === 'online') {
@@ -544,6 +559,11 @@ document.getElementById('confirm-quit-btn').addEventListener('click', () => {
                 color: resigningColor,
                 reason: 'Resignation'
             });
+        }
+        if (gameMode === 'online') {
+            dismissQuitConfirmation();
+            document.getElementById('game-status').textContent = 'Confirming resignation...';
+            return;
         }
         stopEngineSearch();
         matchStarted = false;
@@ -579,12 +599,19 @@ document.getElementById('confirm-quit-btn').addEventListener('click', () => {
 });
 
 function returnToModeSelection() {
+    stopEngineSearch();
+    stopClock();
+    matchStarted = false;
+    dismissQuitConfirmation();
+    clearMoveHints();
     cancelGameReview();
     if (gameMode === 'online' && currentRoomCode) {
         emitSocket('leave-room', { roomCode: currentRoomCode });
     }
     returnBoardToGame();
-    hideEndGame();
+    document.getElementById('endgame-overlay').hidden = true;
+    document.getElementById('show-result-btn').hidden = true;
+    clearRoomLobby();
     gameMode = '';
     currentRoomCode = '';
     onlineColor = null;
@@ -603,7 +630,9 @@ document.getElementById('review-prev-btn').addEventListener('click', () => setRe
 document.getElementById('review-next-btn').addEventListener('click', () => setReviewStep(reviewStep + 1));
 document.getElementById('review-last-btn').addEventListener('click', () => setReviewStep(gameReview?.moves.length || 0));
 document.addEventListener('keydown', event => {
-    if (!document.getElementById('review-screen')?.classList.contains('active')) return;
+    if (!document.getElementById('review-screen')?.classList.contains('active') || event.defaultPrevented ||
+        document.querySelector('dialog[open]') || !document.getElementById('endgame-overlay').hidden ||
+        event.target.closest('input,select,textarea,button,[contenteditable], [role=slider], [role=tab]')) return;
     if (event.key === 'ArrowLeft') {
         event.preventDefault();
         setReviewStep(reviewStep - 1);
@@ -680,6 +709,17 @@ document.getElementById('start-room-match-btn').addEventListener('click', () => 
 });
 // Chess Initialization & Logic
 function initChessBoard() {
+    cancelGameReview();
+    stopEngineSearch();
+    dismissQuitConfirmation();
+    window.GuruUI?.reset();
+    returnBoardToGame();
+    document.getElementById('endgame-overlay').hidden = true;
+    document.getElementById('endgame-overlay').classList.remove('is-dismissing');
+    document.getElementById('show-result-btn').hidden = true;
+    reviewReports = { standard: null, deep: null };
+    reviewReportIds = { standard: null, deep: null };
+    resetResultAnalysis();
     if (board && typeof board.destroy === 'function') board.destroy();
     game = new Chess();
     initialGameFen = game.fen();
@@ -756,7 +796,7 @@ async function handleBoardSquareClick(event) {
     if (document.getElementById('promotion-picker')?.open) return;
     if (window.GuruUI?.handleSquare(event)) return;
     const squareElement = event.target.closest('.square-55d63');
-    if (!squareElement || (gameMode === 'robot' && !matchStarted) || game.game_over()) return;
+    if (!squareElement || gameEndHandled || (gameMode === 'robot' && !matchStarted) || game.game_over()) return;
     if (gameMode === 'robot' && game.turn() !== 'w') return;
     if (gameMode === 'online' && (!matchStarted || game.turn() !== onlineColor)) return;
 
@@ -768,7 +808,7 @@ async function handleBoardSquareClick(event) {
     if (selectedSquare && legalMoves.some(move => move.to === square)) {
         const from = selectedSquare, before = game.fen();
         const promotion = legalMoves.some(m => m.to === square && m.promotion) ? await MobileChess.pickPromotion() : 'q';
-        if (!promotion || game.fen() !== before || gameEndHandled || !matchStarted) return;
+        if (!promotion || game.fen() !== before || gameEndHandled || !matchStarted) { clearMoveHints(); return; }
         const move = game.move({ from, to: square, promotion });
         if (!move) return;
 
@@ -921,6 +961,10 @@ function finishGame(clockAlreadySettled = false) {
     activeClockStartedAt = null;
     updateClockDisplay();
 
+    if (gameMode === 'online') {
+        document.getElementById('game-status').textContent = 'Confirming the server result...';
+        return;
+    }
     const checkmate = game.in_checkmate();
     const winner = checkmate ? (game.turn() === 'w' ? 'b' : 'w') : null;
     const reason = checkmate
@@ -935,6 +979,12 @@ function finishGame(clockAlreadySettled = false) {
 
 function showEndGame(winner, reason) {
     if (gameEndHandled) return;
+    stopEngineSearch();
+    stopClock();
+    matchStarted = false;
+    dismissQuitConfirmation();
+    clearMoveHints();
+    document.getElementById('game-status').textContent = reason || 'Game over';
     gameEndHandled = true;
     const overlay = document.getElementById('endgame-overlay');
     const title = document.getElementById('endgame-title');
@@ -993,9 +1043,11 @@ function requestGameReview(mode = 'standard') {
     reviewCompleted = false;
     pendingReviewMode = mode;
     if (mode === 'deep' && gameReview) {
+        document.getElementById('review-status').classList.remove('is-error');
         document.getElementById('review-status').textContent = 'Optional Deep Review running; Standard Review remains available.';
         document.getElementById('cancel-review-btn').hidden = false;
     } else resetResultAnalysis();
+    updateReviewModeControls('Running Deep Review; Standard results remain available.');
     let history;
     try { history = buildReviewHistory(); }
     catch (_) { handleReviewFailure('The played moves could not be prepared for review.'); return; }
@@ -1015,6 +1067,9 @@ function requestGameReview(mode = 'standard') {
 function completeGameReview(review, generation = reviewGeneration) {
     if (generation !== reviewGeneration || !review || !Array.isArray(review.moves)) return;
     reviewCompleted = true;
+    const mode = review.reviewMode || pendingReviewMode;
+    reviewReports[mode] = review;
+    reviewReportIds[mode] = activeReviewRequestId;
     gameReview = review;
     displayAccuracy('white', review.whiteAccuracy);
     displayAccuracy('black', review.blackAccuracy);
@@ -1027,6 +1082,8 @@ function completeGameReview(review, generation = reviewGeneration) {
     renderResultCounts(review.summaryCounts);
     renderGameReview();
     renderEvaluationGraph();
+    updateReviewModeControls();
+    if (document.getElementById('review-screen').classList.contains('active')) setReviewStep(reviewStep);
 }
 
 function handleReviewFailure(message, generation = reviewGeneration) {
@@ -1036,6 +1093,7 @@ function handleReviewFailure(message, generation = reviewGeneration) {
     if (pendingReviewMode === 'deep' && gameReview) {
         document.getElementById('review-status').textContent = `Deep Review unavailable: ${message}. Standard Review retained.`;
         document.getElementById('cancel-review-btn').hidden = true;
+        updateReviewModeControls(`Deep Review unavailable: ${message} Standard results retained. Retry when ready.`);
         return;
     }
     gameReview = null;
@@ -1047,7 +1105,40 @@ function handleReviewFailure(message, generation = reviewGeneration) {
     document.getElementById('cancel-review-btn').hidden = true;
     document.getElementById('retry-review-btn').hidden = false;
     document.getElementById('open-review-btn').disabled = true;
+    updateReviewModeControls(message);
 }
+
+function updateReviewModeControls(message) {
+    const running = pendingReviewMode === 'deep' && !reviewCompleted && Boolean(activeReviewRequestId);
+    const mode = gameReview?.reviewMode || 'standard';
+    document.getElementById('review-active-mode').textContent = mode === 'deep' ? 'Deep Review' : 'Standard Review';
+    document.getElementById('deep-review-btn').disabled = running || !reviewReports.standard;
+    document.getElementById('deep-review-btn').textContent = reviewReports.deep ? 'Show Deep Review' : 'Run Deep Review';
+    document.getElementById('standard-review-btn').hidden = mode !== 'deep';
+    document.getElementById('deep-cancel-btn').hidden = !running;
+    if (message !== undefined) document.getElementById('deep-review-status').textContent = message;
+    else document.getElementById('deep-review-status').textContent = running ? 'Deep Review running; Standard results available.' : gameReview?.engineMode || '';
+}
+function selectReviewMode(mode) {
+    if (!reviewReports[mode]) return;
+    window.GuruUI?.reset();
+    gameReview = reviewReports[mode];
+    displayAccuracy('white',gameReview.whiteAccuracy); displayAccuracy('black',gameReview.blackAccuracy);
+    renderResultCounts(gameReview.summaryCounts);
+    document.getElementById('review-engine-mode').textContent = gameReview.engineMode;
+    renderGameReview(); renderEvaluationGraph(); setReviewStep(reviewStep); updateReviewModeControls();
+}
+document.getElementById('deep-review-btn').addEventListener('click', () => {
+    if (!gameEndHandled || !reviewReports.standard || (!reviewCompleted && activeReviewRequestId)) return;
+    if (reviewReports.deep) selectReviewMode('deep'); else requestGameReview('deep');
+});
+document.getElementById('standard-review-btn').addEventListener('click', () => selectReviewMode('standard'));
+document.getElementById('deep-cancel-btn').addEventListener('click', () => handleReviewFailure('Analysis cancelled.'));
+socket.on('chess:review-progress', payload => {
+    if (payload?.requestId !== activeReviewRequestId || reviewCompleted || !Number.isInteger(payload.current) || !Number.isInteger(payload.total)) return;
+    document.getElementById('review-status').textContent = `${payload.current}/${payload.total} positions analysed`;
+    if (pendingReviewMode === 'deep') document.getElementById('deep-review-status').textContent = `Deep Review: ${payload.current}/${payload.total} positions analysed. Standard results available.`;
+});
 
 function formatEvaluation(score) {
     if (!score || !Number.isFinite(score.value)) return '—';
@@ -1216,12 +1307,6 @@ function setReviewStep(step) {
 
     if (reviewFocusIndex !== null) {
         const move = history[reviewFocusIndex];
-        addReviewSquare(move.uci.slice(0, 2), 'review-played-square');
-        addReviewSquare(move.uci.slice(2, 4), 'review-played-square');
-        if (move.bestMove) {
-            addReviewSquare(move.bestMove.slice(0, 2), 'review-best-square');
-            addReviewSquare(move.bestMove.slice(2, 4), 'review-best-square');
-        }
         const alternative = move.bestMoveSan && move.bestMoveSan !== move.san
             ? ` Alternative before this move: ${move.bestMoveSan}.` : '';
         const evaluation = replay.in_checkmate() ? 'Checkmate' : move.analysis?.after?.terminal === 'draw' || replay.in_draw() ? 'Draw' : `White evaluation ${formatEvaluation(move.evalScore)}`;
@@ -1297,6 +1382,9 @@ function renderReviewMarks() {
     if (reviewFocusIndex === null || !gameReview || !document.getElementById('review-screen').classList.contains('active')) return;
     const move = gameReview.moves[reviewFocusIndex];
     const preview = window.GuruUI?.state;
+    const sameMove = move.bestMove === move.uci;
+    document.querySelector('.review-highlight-key').textContent = sameMove && !preview
+        ? 'Green: played move and engine recommendation' : preview ? 'Green: recommended continuation' : 'Green: played move ? Purple: engine recommendation';
     const marks = preview ? (preview.mode === 'practice' && !preview.hint ? [] : [['recommended',preview.frames[preview.step + 1]?.uci,'#34d399']]) : [['played',move.uci,'#22c55e'],['best',move.bestMove,'#c084fc']];
     const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
     svg.id = 'review-arrows'; svg.classList.add('review-arrows'); svg.setAttribute('aria-hidden', 'true');
@@ -1357,13 +1445,7 @@ function startAnotherGame() {
     reviewGeneration += 1;
     gameMode = 'robot';
     matchStarted = false;
-    game = new Chess();
-    initialGameFen = game.fen();
-    liveGameId = '';
-    document.getElementById('show-result-btn').hidden = true;
-    selectedSquare = null;
-    legalMoves = [];
-    board.position('start');
+    initChessBoard();
     resetClocks();
     document.getElementById('timers-section').classList.add('hidden');
     document.getElementById('start-match-btn').style.display = 'block';
@@ -1440,7 +1522,7 @@ function requestRobotMove() {
 }
 
 function handleBestMove(uciMove) {
-    if (!matchStarted || game.game_over()) return;
+    if (gameMode !== 'robot' || gameEndHandled || !matchStarted || game.game_over()) return;
     if (!syncActiveClock()) return;
     if (game.turn() !== 'b') {
         failRobotMove('The robot move arrived out of turn. A random legal move will be used.');
@@ -1477,6 +1559,10 @@ function applyRobotMove(move) {
 }
 
 function stopEngineSearch() {
+    robotReplyGeneration++;
+    window.clearTimeout(robotReplyTimeout);
+    robotReplyTimeout = null;
+    pausedRobotResponse = null;
     if (pendingRobotRequestId && socket.connected) {
         emitSocket('cancel-robot-move', { requestId: pendingRobotRequestId });
     }
@@ -1546,4 +1632,28 @@ function failRobotMove(message) {
     if (matchStarted) document.getElementById('game-status').textContent = `Robot used a fallback move. ${message}`;
 }
 
-document.getElementById('lobby-back-btn').addEventListener('click',()=>{if(currentRoomCode)emitSocket('leave-room',{roomCode:currentRoomCode});currentRoomCode='';gameMode='';onlineColor=null;showScreen('modes-screen');});
+function dismissQuitConfirmation() {
+    quitConfirmOpen = false;
+    pausedClockColor = null;
+    pausedRobotResponse = null;
+    queuedOpponentMove = null;
+    pendingRobotFallbackReason = null;
+    document.getElementById('quit-confirm-overlay').hidden = true;
+    const promotion = document.getElementById('promotion-picker');
+    if (promotion?.open) promotion.close('cancel');
+}
+function clearRoomLobby() {
+    window.clearTimeout(copyRoomCodeTimeout);
+    document.getElementById('room-lobby-panel').classList.add('hidden');
+    document.getElementById('room-code-display').textContent = '';
+    document.getElementById('host-player-status').textContent = 'Disconnected';
+    document.getElementById('guest-player-status').textContent = 'Waiting for player...';
+    document.getElementById('start-room-match-btn').hidden = true;
+    document.getElementById('copy-room-code-btn').textContent = 'Copy Code';
+}
+document.getElementById('lobby-back-btn').addEventListener('click', () => {
+    if (currentRoomCode) emitSocket('leave-room', { roomCode: currentRoomCode });
+    clearRoomLobby(); currentRoomCode = ''; gameMode = ''; onlineColor = null;
+    document.getElementById('room-status').textContent = '';
+    showScreen('modes-screen');
+});

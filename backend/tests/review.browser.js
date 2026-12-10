@@ -51,7 +51,7 @@ async function page(url) {
 
 (async () => {
   try {
-    if (!server.listening) await once(server, 'listening');
+    await require('./browserStartup')(server);
     const origin = `http://127.0.0.1:${server.address().port}`;
     assert.equal((await fetch(`${origin}/chess/index.html`)).status, 200);
     await until(() => fs.existsSync(path.join(profile, 'DevToolsActivePort')), 'Edge debugger');
@@ -114,7 +114,8 @@ async function page(url) {
     }
     await evaluate(a, "document.getElementById('endgame-overlay').scrollTop = 10000;");
     assert.equal(await evaluate(a, "(() => { const r = document.getElementById('open-review-btn').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()"), true);
-    assert.equal(await evaluate(a, "document.getElementById('deep-review-btn')"), null);
+    assert.equal(await evaluate(a, "Boolean(document.querySelector('#review-screen #deep-review-btn'))"), true);
+    assert.equal(await evaluate(a, 'gameReview.reviewMode'), 'standard');
     assert.equal(await evaluate(a, "document.getElementById('play-again-btn')"), null);
     assert.equal(await evaluate(a, "document.getElementById('open-review-btn').textContent"), 'Game Review');
     await evaluate(a, "document.getElementById('open-review-btn').click(); document.getElementById('review-first-btn').click(); document.getElementById('review-next-btn').click();");

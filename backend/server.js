@@ -41,7 +41,7 @@ const io = new Server(server, {
 const rooms = new Map();
 const MAX_ROOMS=128,ROOM_TTL_MS=30*60*1000;
 const activeRoom=socket=>[...rooms.values()].some(r=>r.started&&!r.ended&&[r.hostId,r.guestId].includes(socket.id));
-const memberRoom=socket=>[...rooms.values()].some(r=>[r.hostId,r.guestId].includes(socket.id));
+const memberRoom=socket=>[...rooms.values()].some(r=>[r.hostId,r.guestId].includes(socket.id) && !r.departed?.has(socket.id));
 function endRoom(roomCode,room,reason,winner){
  if(room.ended)return;
  room.ended=true;room.touched=Date.now();room.clock?.stop();startRoomAnalysis(room);
@@ -54,7 +54,7 @@ function endRoomOnTime(code,room,flag){
 const roomTimer=setInterval(()=>{
  for(const [code,room] of rooms){
   if(room.started&&!room.ended){const flag=room.clock.sync();if(flag)endRoomOnTime(code,room,flag);else io.to(code).emit('chess:clock',{roomCode:code,...room.clock.snapshot()});}
-  else if(Date.now()-(room.touched||Date.now())>ROOM_TTL_MS){room.reviewController?.abort();reviewService.dispose(room.analysisSession);io.to(code).emit('room-closed',{message:'This room expired.'});for(const id of [room.hostId,room.guestId])io.sockets.sockets.get(id)?.leave(code);rooms.delete(code);}
+  else if(Date.now()-(room.touched||Date.now())>ROOM_TTL_MS){room.reviewController?.abort();reviewService.dispose(room.analysisSession);io.to(code).emit('room-closed',{roomCode:code,message:'This room expired.'});for(const id of [room.hostId,room.guestId])io.sockets.sockets.get(id)?.leave(code);rooms.delete(code);}
  }
 },1000);roomTimer.unref();
 const connections=new Map();
@@ -314,7 +314,13 @@ function cancelSocketRequests(socketId, requestId = null) {
       engineRequest.socketId === socketId &&
       (!requestId || engineRequest.requestId === requestId) &&
       !engineRequest.cancelled) {
-    engineRequest.cancelled = true;
+    const request = engineRequest;
+    request.cancelled = true;
+    request.resolve(null);
+    clearTimeout(request.timeout);
+    request.recoveryTimeout = setTimeout(() => {
+      if (engineRequest === request) failEngine(new Error('Stockfish did not acknowledge cancellation.'));
+    }, ENGINE_STOP_TIMEOUT_MS);
     try {
       sendEngineCommand('stop');
     } catch (error) {
@@ -548,14 +554,20 @@ io.on('connection', socket => {
     const room = rooms.get(roomCode);
     if (!room || ![room.hostId, room.guestId].includes(socket.id)) return;
 
-    socket.data.cancelReview?.();cancelSocketRequests(socket.id);
+    cancelSocketRequests(socket.id);
     socket.leave(roomCode);
-    if (leaveFinishedRoom(roomCode, room, socket.id)) return;
+    if (room.ended) {
+      socket.data.cancelReview?.retainRoom(roomCode, room);
+      leaveFinishedRoom(roomCode, room, socket.id);
+      return;
+    }
+    socket.data.cancelReview?.();
     room.reviewController?.abort();
     reviewService.dispose(room.analysisSession);
     room.analysisSession = null;
     if (room.hostId === socket.id) {
-      io.to(roomCode).emit('room-closed', { message: 'The host left the room.' });
+      io.to(roomCode).emit('room-closed', { roomCode, message: 'The host left the room.' });
+      for (const id of [room.hostId,room.guestId]) io.sockets.sockets.get(id)?.leave(roomCode);
       rooms.delete(roomCode);
       return;
     }
@@ -580,7 +592,8 @@ io.on('connection', socket => {
     }
     if (!room || !room.started || room.ended || ![room.hostId, room.guestId].includes(socket.id)) return;
 
-    const flag=room.clock.sync();if(flag){endRoomOnTime(roomCode,room,flag);return;}
+    const receivedAt = performance.now();
+    const flag=room.clock.sync(receivedAt);if(flag){endRoomOnTime(roomCode,room,flag);return;}
     room.touched=Date.now();
     const playerColor = socket.id === room.hostId ? 'w' : 'b';
     let move = null;
@@ -605,12 +618,13 @@ io.on('connection', socket => {
     room.reviewHistory.push({ before: move.before, after: move.after, san: move.san,
       uci: `${move.from}${move.to}${move.promotion || ''}`, color: move.color });
     room.fen = room.game.fen();
-    room.clock.move(room.game.turn());io.to(roomCode).emit('chess:clock',{roomCode,...room.clock.snapshot()});
-    if (room.game.isGameOver()) {
-      room.ended = true;room.clock.stop();
-      startRoomAnalysis(room);
-    }
+    room.clock.move(room.game.turn(), receivedAt);io.to(roomCode).emit('chess:clock',{roomCode,...room.clock.snapshot()});
     socket.to(roomCode).emit('opponent-move', move);
+    if (room.game.isGameOver()) {
+      const checkmate = room.game.isCheckmate();
+      endRoom(roomCode,room,checkmate ? 'Checkmate' : room.game.isStalemate() ? 'Stalemate' : 'Draw',
+        checkmate ? (room.game.turn() === 'w' ? 'b' : 'w') : null);
+    }
     queueRoomAnalysis(roomCode, room);
   });
 
@@ -641,7 +655,8 @@ io.on('connection', socket => {
         room.reviewController?.abort();
         reviewService.dispose(room.analysisSession);
         room.analysisSession = null;
-        io.to(roomCode).emit('room-closed', { message: 'The host left the room.' });
+        io.to(roomCode).emit('room-closed', { roomCode, message: 'The host left the room.' });
+        for (const id of [room.hostId,room.guestId]) io.sockets.sockets.get(id)?.leave(roomCode);
         rooms.delete(roomCode);
       } else if (room.guestId === socket.id) {
         room.reviewController?.abort();

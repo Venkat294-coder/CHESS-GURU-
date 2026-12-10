@@ -89,6 +89,7 @@ document.getElementById('close-result-btn').addEventListener('click', () => {
     hideEndGame(); document.getElementById('show-result-btn').focus();
 });
 document.getElementById('show-result-btn').addEventListener('click', () => {
+    if (!gameEndHandled) return;
     resultReturnFocus = document.activeElement;
     const overlay = document.getElementById('endgame-overlay');
     overlay.classList.remove('is-dismissing'); overlay.hidden = false;
