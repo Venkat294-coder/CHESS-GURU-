@@ -134,6 +134,7 @@
                     </div>
                 </article>
             </div>
+            <p class="review-metric-note accuracy-explanation">Accuracy measures preservation of estimated winning chances, not the percentage of correct moves.</p>
             <div id="result-classifications" class="result-classifications" aria-label="Move classifications for White and Black"></div>
             <p id="review-status" class="analysis-status" role="status">Stockfish is analysing your game...</p>
             <progress id="analysis-progress" value="0" max="1" aria-label="Half-moves analysed"></progress>
@@ -163,6 +164,7 @@
                     <button id="review-next-btn" class="btn" type="button">Next &gt;</button>
                     <button id="review-last-btn" class="btn" type="button" aria-label="Last position">&gt;|</button>
                 </div>
+                <p class="review-metric-note accuracy-explanation">Accuracy measures preservation of estimated winning chances, not the percentage of correct moves.</p>
                 <p class="review-highlight-key"><span class="played-key"></span> Played move <span class="best-key"></span> Engine&#39;s best move</p>
             </section>
 
@@ -170,6 +172,13 @@
                 <section class="review-moves-panel" aria-labelledby="moves-title">
                     <h2 id="moves-title">Move history</h2>
                     <button type="button" class="studio-open" data-open-studio>⚙ Board Studio</button>
+        <div class="review-analysis-controls" aria-label="Analysis mode">
+            <strong id="review-active-mode">Standard Review</strong>
+            <button id="deep-review-btn" class="studio-open" type="button">Run Deep Review</button>
+            <button id="standard-review-btn" class="studio-open" type="button" hidden>Show Standard Review</button>
+            <button id="deep-cancel-btn" class="studio-open" type="button" hidden>Cancel Deep Review</button>
+            <span id="deep-review-status" role="status"></span>
+        </div>
                     <nav class="mobile-review-tabs" role="tablist" aria-label="Review sections"><button id="tab-moves" type="button" role="tab" aria-controls="review-moves-list" aria-selected="true" data-review-tab="moves">Moves</button><button id="tab-guru" type="button" role="tab" aria-controls="chess-guru" aria-selected="false" tabindex="-1" data-review-tab="guru">Chess Guru</button><button id="tab-statistics" type="button" role="tab" aria-controls="review-statistics" aria-selected="false" tabindex="-1" data-review-tab="statistics">Statistics</button></nav>
                     <div id="review-moves-list" class="review-moves-list" aria-label="Analyzed moves"></div>
                     <section class="review-selected" aria-label="Selected move details" aria-live="polite">
@@ -236,6 +245,7 @@
     <script defer src="appearance.js"></script>
     <script defer src="script.js"></script>
     <script defer src="review-ui.js"></script>
+    <script defer src="mate-evidence.js"></script>
     <script defer src="guru-engine.js"></script>
     <script defer src="guru-ui.js"></script>
     <script defer src="mobile.js"></script>

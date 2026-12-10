@@ -51,7 +51,7 @@ async function page(url) {
 
 (async () => {
   try {
-    if (!server.listening) await once(server, 'listening');
+    await require('./browserStartup')(server);
     const origin = `http://127.0.0.1:${server.address().port}`;
     await until(() => fs.existsSync(path.join(profile, 'DevToolsActivePort')), 'Edge debugger');
     const [port,browserPath]=fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').trim().split(/\r?\n/);
@@ -59,6 +59,13 @@ async function page(url) {
     ws.on('message',data=>{const m=JSON.parse(data);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);const p=pending.get(m.id);if(p){pending.delete(m.id);if(m.error)p.reject(new Error(m.error.message));else p.resolve(m.result);}});
     await once(ws,'open');
     const a=await page(origin+'/chess/index.html'),folder=path.join(screenshots,'review-board');fs.mkdirSync(folder,{recursive:true});
+    if(process.env.MOMENTIC_TEST==='true'){
+      await require('./momenticChecks')({a,page,evaluate,command,until,pause,origin,folder:path.join(screenshots,'momentic')});assert.deepEqual(errors,[]);return;
+    }
+    if(process.env.MOMENTIC_DESKTOP==='true'){
+      fs.mkdirSync(path.join(screenshots,'momentic','desktop'),{recursive:true});
+      await require('./desktopPreservationChecks')({a,evaluate,command,until,pause,origin,folder:path.join(screenshots,'momentic','desktop'),baseline:path.join(screenshots,'momentic','baseline','frontend'),allowAnalysisChanges:true});assert.deepEqual(errors,[]);return;
+    }
     if(process.env.DESKTOP_PRESERVATION==='true'){
       const desktopFolder=path.join(screenshots,'desktop-preservation');fs.mkdirSync(desktopFolder,{recursive:true});
       await require('./desktopPreservationChecks')({a,evaluate,command,until,pause,folder:desktopFolder,origin});assert.deepEqual(errors,[]);return;

@@ -14,12 +14,13 @@
     "benchmark:analysis": "node tests/benchmarkAnalysis.js",
     "benchmark:optimization": "node tests/optimizationBenchmark.js",
     "benchmark:browser": "node tests/optimization.browser.js",
-    "benchmark:accuracy-quality": "node tests/accuracyQualityBenchmark.js"
+    "benchmark:accuracy-quality": "node tests/accuracyQualityBenchmark.js",
+    "test:momentic": "node tests/momentic.browser.js"
   },
   "dependencies": {
     "chess.js": "^1.4.0",
     "cors": "^2.8.6",
-    "express": "^5.3.0",
+    "express": "^4.22.3",
     "socket.io": "^4.8.4",
     "stockfish": "19.0.1"
   },

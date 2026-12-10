@@ -271,3 +271,19 @@ test('cache capacity rejects pinned growth but evicts completed unowned entries 
  assert.throws(()=>service.observe(session,history(['e4'])),/capacity/);assert.equal(service.cache.size,1);service.dispose(session);await tick();
  const g=new Chess();g.move('d4');const replacement=service.createSession(g.fen());await tick();assert.equal(service.cache.size,1);assert.equal(replacement.entries.size,1);service.close();
 });
+
+test('Deep progress is per subscriber and cancellation preserves Standard and shared Deep results',async()=>{
+ const settings=liveSettings({ANALYSIS_NODES:'5000'}),pool=new AnalysisPool({settings,workers:1}),service=new LiveAnalysisService({settings,pool});
+ try{
+  const h=history(['e4','e5']),session=service.createSession(),standard=await service.request(h,{session});
+  const controller=new AbortController(),updatesA=[],updatesB=[];
+  const a=service.request(h,{session,mode:'deep',signal:controller.signal,onProgress:p=>updatesA.push(p)});
+  const b=service.request(h,{session,mode:'deep',onProgress:p=>updatesB.push(p)});
+  controller.abort();await assert.rejects(a,/cancelled/);
+  const deep=await b;assert.equal(deep.reviewMode,'deep');assert.equal(standard.reviewMode,'standard');
+  assert.equal(await service.request(h,{session}),standard);
+  assert.equal(await service.request(h,{session,mode:'deep'}),deep);
+  assert.equal(updatesB.at(-1).current,h.length+1);assert.equal(updatesB.at(-1).total,h.length+1);
+  assert.equal(updatesA.length,1);assert.equal(session.progressListeners.deep.size,0);
+ }finally{service.close();}
+});

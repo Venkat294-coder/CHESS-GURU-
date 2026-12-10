@@ -101,3 +101,17 @@ test('completed room review is withheld if membership disappears while analysis 
  const pending=s.call('chess:request-review',{requestId:'owned',roomCode:'ROOM'});rooms.delete('ROOM');release({moves:h});await pending;
  assert.ok(!s.emitted.some(e=>e.event==='chess:review-ready'));
 });
+
+test('explicit departure retains completed review authorization after room deletion',async()=>{
+  const s=socket(),h=history(),room={started:true,ended:true,hostId:s.id,guestId:'black',reviewHistory:h},rooms=new Map([['ROOM',room]]);
+  const cleanup=registerChessSocket(s,{rooms,allowSocketEvent:()=>true,reviewService:{request:async moves=>({initialFen:h[0].before,moves:moves.map(m=>({...m,classification:'Mistake',bestMove:m.uci}))})}});
+  cleanup.retainRoom('ROOM',room);rooms.delete('ROOM');
+  await s.call('chess:request-review',{requestId:'standard',roomCode:'ROOM'});
+  assert.equal(s.emitted.at(-1).event,'chess:review-ready');
+  await s.call('chess:request-review',{requestId:'deep',roomCode:'ROOM',mode:'deep'});
+  let result;await s.call('chess:guru-practice',{reviewId:'standard',index:0,uci:'e2e4'},r=>result=r);
+  assert.equal(result.success,true,'standard practice survives a separate deep report');
+  const outsider=socket('outsider');register(outsider,async()=>assert.fail('must not analyse'),rooms);
+  await outsider.call('chess:request-review',{requestId:'stolen',roomCode:'ROOM'});
+  assert.equal(outsider.emitted.at(-1).event,'chess:review-error');
+});

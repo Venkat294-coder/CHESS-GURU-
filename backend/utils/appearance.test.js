@@ -7,15 +7,15 @@ const source = fs.readFileSync(path.resolve(__dirname, '../../frontend/chess/app
 function load(saved, blocked = false) {
   const style = {}, dataset = {}, events = [];
   const media = { matches: false, addEventListener: (_, listener) => { media.change = listener; } };
-  let stored = saved;
+  let stored = saved, storageEvent; 
   const context = {
-    window: { dispatchEvent: event => events.push(event) }, matchMedia: () => media,
+    window: { addEventListener: (name,fn) => { if (name === 'storage') storageEvent = fn; }, dispatchEvent: event => events.push(event) }, matchMedia: () => media,
     localStorage: { getItem: () => { if (blocked) throw Error('denied'); return stored; }, setItem: (_, value) => { if (blocked) throw Error('denied'); stored = value; } },
     document: { documentElement: { style: { setProperty: (key, value) => { style[key] = value; } }, dataset }, addEventListener() {} },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } }
   };
   vm.runInNewContext(source, context);
-  return { appearance: context.window.ChessAppearance, style, dataset, media, events, stored: () => stored };
+  return { appearance: context.window.ChessAppearance, style, dataset, media, events, stored: () => stored, external: raw => { stored = raw; }, storageEvent: event => storageEvent(event) };
 }
 test('appearance validates stored preferences and survives blocked or malformed storage', () => {
   for (const raw of ['{invalid', 'null', '7', '[]']) assert.equal(load(raw).appearance.value.theme, 'heritage');
@@ -43,4 +43,15 @@ test('both local piece collections contain all twelve piece images', () => {
     const atelier = fs.readFileSync(path.resolve(__dirname, `../../frontend/assets/chesspieces/atelier/${color}${piece}.svg`), 'utf8');
     assert.ok(atelier.includes('viewBox="0 0 80 80"')); assert.ok(!atelier.includes('<script'));
   }
+});
+
+test('an older tab merges just its changed preference into the latest stored value',()=>{
+ const state=load(null);state.appearance.update('theme','royal');
+ state.external(JSON.stringify({theme:'amethyst',pieces:'atelier',orientation:'black',sound:true,volume:20,motion:false}));
+ state.appearance.update('sound',false);
+ assert.equal(JSON.parse(state.stored()).theme,'amethyst');assert.equal(state.appearance.value.pieces,'atelier');
+ assert.equal(state.appearance.value.orientation,'black');assert.equal(state.appearance.value.sound,false);
+ state.external(JSON.stringify({theme:'rose',volume:40}));state.storageEvent({key:'arcade-chess-appearance-v1'});
+ assert.equal(state.appearance.value.theme,'rose');assert.equal(state.appearance.value.volume,40);
+ state.appearance.update('__proto__',{});assert.equal(state.appearance.value.theme,'rose');
 });

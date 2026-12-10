@@ -1,6 +1,4 @@
 const { createHash } = require('node:crypto');
-const fs = require('node:fs');
-const path = require('node:path');
 const { analysisSettings } = require('./nativeAnalysisEngine');
 const { prepare, analyzeGameMoves } = require('./stockfishReviewer');
 
@@ -13,10 +11,8 @@ class AnalysisService {
     if (this.closed) return Promise.reject(new Error('Analysis service is shutting down.'));
     signal?.throwIfAborted();
     const prepared = prepare(history, initialFen);
-    const executable = path.resolve(process.env.STOCKFISH_ANALYSIS_PATH || path.join(__dirname, '../engines/stockfish/stockfish.exe'));
-    const stat = fs.existsSync(executable) ? fs.statSync(executable) : null;
-    const key = createHash('sha256').update(JSON.stringify({ initialFen: prepared.initialFen, moves: prepared.history.map(m => m.uci),
-      engine: ['Stockfish 19', executable, stat?.size, stat?.mtimeMs], settings: this.settings, algorithm: '2026-12-01' })).digest('hex');
+    const identity = require('./engineIdentity').analysisIdentity(this.settings,1,{maxCache:this.maxCache,maxQueue:this.maxQueue});
+    const key = createHash('sha256').update(JSON.stringify({initialFen:prepared.initialFen,moves:prepared.history.map(m=>m.uci),identity})).digest('hex');
     if (this.cache.has(key)) return Promise.resolve(this.cache.get(key));
     let job = this.jobs.get(key);
     if (!job) {

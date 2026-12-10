@@ -108,3 +108,9 @@ body:has(#review-screen.active) { background:#fafbfc; }
   .review-player { font-size:20px; }
   .review-moves-list { max-height:40dvh; }
 }
+
+.review-analysis-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 auto 12px; max-width:1400px; font-size:.8rem; }
+.review-analysis-controls #deep-review-status { flex-basis:100%; color:var(--text-muted, #9daec7); }
+.accuracy-explanation { font-size:.72rem; line-height:1.45; margin:8px 0; color:#9daec7; }
+
+.review-analysis-controls [hidden] { display:none !important; }

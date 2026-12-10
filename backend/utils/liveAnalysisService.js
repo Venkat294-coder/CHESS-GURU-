@@ -1,10 +1,8 @@
 const { Chess, DEFAULT_POSITION } = require('chess.js');
 const { createHash } = require('node:crypto');
-const fs = require('node:fs');
-const path = require('node:path');
 const { AnalysisPool, liveSettings } = require('./analysisPool');
 const { prepare, fensEquivalent, terminalEvaluation, buildReview } = require('./stockfishReviewer');
-const { scoreToCentipawns } = require('./chessAccuracy');
+const { scoreToCentipawns, winPercent } = require('./chessAccuracy');
 const { experimentalQuality } = require('./experimentalQuality');
 const digest = value => createHash('sha256').update(value).digest('hex');
 
@@ -14,9 +12,8 @@ class LiveAnalysisService {
     this.deepPool = null;
     this.refinementPool = null;
     this.cache = new Map(); this.sessions = new Set(); this.closed = false;
-    const executable = path.resolve(process.env.STOCKFISH_ANALYSIS_PATH || path.join(__dirname, '../engines/stockfish/stockfish.exe'));
-    const stat = fs.existsSync(executable) ? fs.statSync(executable) : null;
-    this.identity = JSON.stringify(['Stockfish 19', executable, stat?.size, stat?.mtimeMs, settings, 'lichess-2026-12-01']);
+    this.configuration = require('./engineIdentity').analysisIdentity(settings,pool.slots?.length || 1,{maxCache,maxGames});
+    this.identity = JSON.stringify(this.configuration);
   }
   warm() { return this.pool.warm(); }
   createSession(initialFen = DEFAULT_POSITION) {
@@ -25,6 +22,7 @@ class LiveAnalysisService {
     const prepared = prepare([], initialFen);
     const session = { initialFen: prepared.initialFen, game: new Chess(prepared.initialFen), history: [], positions: prepared.positions,
       keys: [digest(this.identity + prepared.initialFen)], entries: new Set(), moveReviews: [], refinements: new Map(), refinementIndices: new Set(), refinementAttempts: 0,
+      progressListeners: {standard:new Set(),deep:new Set()}, progress: {},
       refinementController: new AbortController(), ended: false, disposed: false, leases: 0, reportPromise: null, deepReportPromise: null };
     this.sessions.add(session); this.schedule(session, 0); return session;
   }
@@ -94,9 +92,11 @@ class LiveAnalysisService {
   }
   refine(session,index,before,after) {
     // Experimental opt-in until quality/throughput are calibrated on a larger corpus.
+    const loss = (winPercent(scoreToCentipawns(before.score))-winPercent(scoreToCentipawns(after.score)))*(session.history[index].color === 'w' ? 1 : -1);
+    const nearThreshold = Object.values(this.settings.thresholds).some(threshold => Math.abs(loss-threshold) <= .5);
     if (process.env.ANALYSIS_ADAPTIVE !== 'true' || session.ended || session.disposed || session.refinementIndices.has(index) || session.refinementAttempts>=2 ||
         this.pool.paused || this.pool.queue?.length || !before.bestMove || before.bestMove===session.history[index].uci ||
-        !(before.uncertain || after.uncertain || before.scoreRepaired || after.scoreRepaired || before.score.type==='mate' || Math.abs(scoreToCentipawns(before.score)-scoreToCentipawns(after.score))>=200)) return;
+        !(nearThreshold || before.uncertain || after.uncertain || before.scoreRepaired || after.scoreRepaired || before.score.type==='mate' || Math.abs(scoreToCentipawns(before.score)-scoreToCentipawns(after.score))>=200)) return;
     session.refinementAttempts++;
     session.refinementIndices.add(index);
     this.refinementPool ||= new AnalysisPool({settings:this.settings,workers:1,maxQueue:16});
@@ -108,9 +108,16 @@ class LiveAnalysisService {
       }).catch(()=>{});
   }
   async complete(session, mode = 'standard') {
+    let current = 0;
+    const total = session.positions.length;
+    const progress = () => {
+      session.progress[mode] = {current,total,phase:'analysing positions',mode};
+      for (const listener of session.progressListeners[mode]) listener(session.progress[mode]);
+    };
+    progress();
     const evaluations = !session.history.length
       ? [session.positions[0].terminal || { score: { type: 'cp', value: 0 } }]
-      : await Promise.all(session.positions.map((_, index) => this.entry(session, index, mode === 'deep', 0).promise));
+      : await Promise.all(session.positions.map((_, index) => this.entry(session, index, mode === 'deep', 0).promise.then(value => { current++; progress(); return value; })));
     if (session.disposed || this.closed) throw new Error('Analysis cancelled.');
     const report = buildReview(session, evaluations, this.settings, this.pool.version);
     report.experimentalQuality = experimentalQuality(report,session.refinements);
@@ -119,7 +126,7 @@ class LiveAnalysisService {
     return report;
   }
   setPaused(paused) { this.pool.setPaused(paused); this.deepPool?.setPaused(paused); this.refinementPool?.setPaused(paused); this.practicePool?.setPaused(paused); }
-  request(history, { session, initialFen, signal, mode = 'standard' } = {}) {
+  request(history, { session, initialFen, signal, mode = 'standard', onProgress = () => {} } = {}) {
     if (!['standard', 'deep'].includes(mode)) return Promise.reject(new Error('Invalid review mode.'));
     signal?.throwIfAborted();
     const owned = !session;
@@ -128,6 +135,8 @@ class LiveAnalysisService {
     catch (error) { if (owned) this.dispose(session); return Promise.reject(error); }
     session.ended = true;
     session.refinementController.abort();
+    session.progressListeners[mode].add(onProgress);
+    if (session.progress[mode]) onProgress(session.progress[mode]);
     const reportKey = mode === 'deep' ? 'deepReportPromise' : 'reportPromise';
     if (!session[reportKey]) {
       session[reportKey] = this.complete(session, mode).catch(error => { session[reportKey] = null; throw error; });
@@ -140,6 +149,7 @@ class LiveAnalysisService {
       session[reportKey].then(resolve, reject).finally(() => signal?.removeEventListener('abort', abort));
     });
     return result.finally(() => {
+      session.progressListeners[mode].delete(onProgress);
       session.leases--;
       if (owned || session.releaseRequested) this.dispose(session);
     });

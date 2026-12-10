@@ -50,7 +50,8 @@ function buildReview(prepared, evaluations, settings, version) {
     const beforeWin = move.color === 'w' ? wins[index] : 100 - wins[index];
     const afterWin = move.color === 'w' ? wins[index + 1] : 100 - wins[index + 1];
     const loss = Math.max(0, beforeWin - afterWin);
-    const classification = classifyMove(loss, Boolean(before.bestMove && before.bestMove === move.uci), settings.thresholds);
+    const equivalentCheckmate = after.terminal === 'checkmate' && new Chess(move.after).isCheckmate();
+    const classification = classifyMove(loss, equivalentCheckmate || Boolean(before.bestMove && before.bestMove === move.uci), settings.thresholds);
     const side = move.color === 'w' ? 'white' : 'black';
     summaryCounts[side][classification]++;
     let bestMoveSan = null;
@@ -60,7 +61,7 @@ function buildReview(prepared, evaluations, settings, version) {
     }
     const evalBefore = scoreToCentipawns(before.score) * sign || 0, evalAfter = scoreToCentipawns(after.score) * sign || 0;
     return { ...move, fenBefore: move.before, fenAfter: move.after, moveNumber: Number(move.before.split(' ')[5]), player: side === 'white' ? 'White' : 'Black',
-      classification, badgeColor: BADGE_COLORS[classification], evalBefore, evalAfter, evalScore: after.score,
+      classification, equivalentCheckmate, exactEnginePick: before.bestMove === move.uci, badgeColor: BADGE_COLORS[classification], evalBefore, evalAfter, evalScore: after.score,
       evaluation: { before: before.score, after: after.score, white: after.score, playerBefore: evalBefore, playerAfter: evalAfter },
       analysis: {before,after}, winLoss: loss, accuracy: moveAccuracy(beforeWin, afterWin), bestMove: before.bestMove || null, bestMoveSan, source: before.source || 'native' };
   });

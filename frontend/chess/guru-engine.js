@@ -2,6 +2,7 @@
     if (typeof module === 'object' && module.exports) module.exports = factory;
     else window.ChessGuru = factory(window.Chess);
 })(function (Chess) {
+    const mateEvidence = typeof module === 'object' && module.exports ? require('./mate-evidence')(Chess) : window.MateEvidence;
     const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
     const worth = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
     const square = (x, y) => 'abcdefgh'[x] + (y + 1);
@@ -41,7 +42,7 @@
         }
         return frames;
     }
-    function facts(move) {
+    function facts(move, context) {
         const before = new Chess(move.fenBefore || move.before), after = new Chess(before.fen());
         const m = play(after, move.uci); if (!m) return [];
         const list = [], add = (kind, text) => list.push({ kind, text });
@@ -82,6 +83,8 @@
             const g = new Chess(before.fen()); play(g, candidate.from+candidate.to+(candidate.promotion || '')); return mate(g);
         });
         if (!mate(after) && mates.length) add('missed-mate', `You had checkmate in one with ${mates[0].san}, but the played move did not deliver it.`);
+        const faster = mateEvidence.faster(move,context);
+        if (faster) add('faster-mate', faster.text);
         const frames = continuation(move);
         if (m.captured && frames.length > 2) add('line', `Compare the capture with the cached recommendation ${frames[1].san}; a capture alone is not an evaluation.`);
         const response = move.analysis?.after?.pv;
@@ -111,10 +114,22 @@
                 if (choices.length>=2 && !list.some(f=>f.kind==='fork')) add('missed-fork', `The recommended ${best.san} attacks ${choices.map(p=>`${names[p.type]} on ${p.square}`).join(' and ')} together. Whether it wins material depends on the reply.`);
             }
         }
+        if (move.bestMove && move.bestMove !== move.uci && frames.length > 1 && !mate(after)) {
+            const recommended = new Chess(before.fen());
+            let gain = 0, count = 0;
+            for (const frame of frames.slice(1,7)) {
+                const step = play(recommended,frame.uci); if (!step) break;
+                count++;
+                const sign = step.color === m.color ? 1 : -1;
+                if (step.captured) gain += sign*worth[step.captured];
+                if (step.promotion) gain += sign*(worth[step.promotion]-1);
+            }
+            if (gain >= 3 && gain > material + (m.captured ? worth[m.captured] : 0)) add('opportunity-line', `The legal cached recommendation beginning ${frames[1].san} gains ${gain} material points across ${count} half-moves in that line. This is a finite search opportunity, not proof against every defence.`);
+        }
         return list;
     }
-    function explain(move) {
-        const evidence = facts(move), sign = move.color === 'w' ? 1 : -1;
+    function explain(move, context) {
+        const evidence = facts(move, context), sign = move.color === 'w' ? 1 : -1;
         const a = move.evaluation?.before || move.analysis?.before?.score;
         const b = move.evaluation?.after || move.analysis?.after?.score;
         const delta = a?.type === 'cp' && b?.type === 'cp' ? sign*(a.value-b.value) : null;
@@ -123,7 +138,7 @@
         else paragraphs.push('Mate and terminal evaluations are shown separately from ordinary pawn scores.');
         if (a?.type === 'cp' && Math.abs(a.value) >= 800) paragraphs.push('This position was already very one-sided. High Lichess accuracy here means preserving winning chances, not necessarily precise play.');
         if (move.analysis?.before?.uncertain || move.analysis?.after?.uncertain) paragraphs.push('The stored search is marked uncertain; treat small evaluation differences cautiously.');
-        const priority = ['checkmate','missed-mate','mate-line','unrecaptured','material-line','missed-fork','promotion','pin','fork','skewer','discovered','exchange','defence','check','capture','castling','development','centre','line'];
+        const priority = ['checkmate','missed-mate','faster-mate','mate-line','unrecaptured','material-line','opportunity-line','missed-fork','promotion','pin','fork','skewer','discovered','exchange','defence','check','capture','castling','development','centre','line'];
         const sorted = [...evidence].sort((x,y) => priority.indexOf(x.kind)-priority.indexOf(y.kind));
         return { facts:evidence, text:[...sorted.slice(0,3).map(f=>f.text),...paragraphs].join(' '), frames:continuation(move) };
     }

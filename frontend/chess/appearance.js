@@ -9,15 +9,35 @@ window.ChessAppearance = (() => {
     };
     const key = 'arcade-chess-appearance-v1';
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    let saved;
-    try { saved = JSON.parse(localStorage.getItem(key)); } catch (_) {}
-    const value = { ...defaults };
-    if (saved && typeof saved === 'object') {
-        if (Object.hasOwn(themes, saved.theme)) value.theme = saved.theme;
-        if (['classic', 'atelier'].includes(saved.pieces)) value.pieces = saved.pieces;
-        if (['auto', 'white', 'black'].includes(saved.orientation)) value.orientation = saved.orientation;
-        for (const name of ['sound', 'motion']) if (typeof saved[name] === 'boolean') value[name] = saved[name];
-        if (Number.isFinite(saved.volume)) value.volume = Math.max(0, Math.min(100, saved.volume));
+    function validate(saved, base = defaults) {
+        const result = { ...base };
+        if (!saved || typeof saved !== 'object') return result;
+        if (Object.hasOwn(themes, saved.theme)) result.theme = saved.theme;
+        if (['classic', 'atelier'].includes(saved.pieces)) result.pieces = saved.pieces;
+        if (['auto', 'white', 'black'].includes(saved.orientation)) result.orientation = saved.orientation;
+        for (const name of ['sound', 'motion']) if (typeof saved[name] === 'boolean') result[name] = saved[name];
+        if (Number.isFinite(saved.volume)) result.volume = Math.max(0, Math.min(100, saved.volume));
+        return result;
+    }
+    function stored(fallback = defaults) {
+        try { return validate(JSON.parse(localStorage.getItem(key))); } catch (_) { return { ...fallback }; }
+    }
+    const value = stored();
+    function syncControls() {
+        document.querySelectorAll?.('#studio-themes [data-theme]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.theme === value.theme)));
+        for (const name of ['pieces', 'orientation', 'sound', 'volume', 'motion']) {
+            const input = document.getElementById?.('studio-' + name);
+            if (!input) continue;
+            if (input.type === 'checkbox') input.checked = value[name]; else input.value = value[name];
+        }
+        const output = document.getElementById?.('studio-volume-value');
+        if (output) output.value = value.volume + '%';
+    }
+    function apply(next) {
+        const changed = Object.keys(defaults).filter(name => value[name] !== next[name]);
+        Object.assign(value, next);
+        paint(); syncControls();
+        for (const name of changed) window.dispatchEvent(new CustomEvent('chess:appearance', { detail: name }));
     }
     function paint() {
         const [, light, dark] = themes[value.theme];
@@ -28,11 +48,12 @@ window.ChessAppearance = (() => {
         document.documentElement.dataset.motion = value.motion && !reduced.matches ? 'on' : 'off';
     }
     function update(name, next) {
-        value[name] = next;
-        try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {}
-        paint();
-        window.dispatchEvent(new CustomEvent('chess:appearance', { detail: name }));
+        if (!Object.hasOwn(defaults, name)) return;
+        const merged = validate({ [name]: next }, stored(value));
+        try { localStorage.setItem(key, JSON.stringify(merged)); } catch (_) {}
+        apply(merged);
     }
+    window.addEventListener('storage', event => { if (event.key === key || event.key === null) apply(stored()); });
     paint();
     reduced.addEventListener('change', () => { paint(); window.dispatchEvent(new CustomEvent('chess:appearance', { detail: 'motion' })); });
     document.addEventListener('DOMContentLoaded', () => {
@@ -42,7 +63,11 @@ window.ChessAppearance = (() => {
             opener = button; dialog.showModal();
         }));
         dialog.addEventListener('close', () => opener?.focus());
-        dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+        dialog.addEventListener('click', event => {
+            const rect = dialog.getBoundingClientRect();
+            if (event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right ||
+                event.clientY < rect.top || event.clientY > rect.bottom)) dialog.close();
+        });
         for (const [id, [label, light, dark]] of Object.entries(themes)) {
             const button = document.createElement('button');
             button.type = 'button'; button.className = 'theme-choice'; button.dataset.theme = id;
